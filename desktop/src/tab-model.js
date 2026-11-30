@@ -15,19 +15,6 @@ export function indexOfTab(tabs, id) {
   return tabList(tabs).findIndex(tab => tab && tab.id === id);
 }
 
-/* Mirrors TabCollection::close in src-tauri/src/main.rs: remove the tab, then
-   select the tab at min(removed index, remaining length - 1). */
-export function neighbourIdOnClose(tabs, id) {
-  const list = tabList(tabs);
-  const index = indexOfTab(list, id);
-  if (index < 0) return null;
-
-  const remaining = list.slice(0, index).concat(list.slice(index + 1));
-  if (!remaining.length) return null;
-
-  return tabIdAt(remaining, Math.min(index, remaining.length - 1));
-}
-
 export function cycleTabId(tabs, activeId, direction) {
   const list = tabList(tabs);
   if (list.length < 2) return null;

@@ -15,7 +15,6 @@ import {
   cycleTabId,
   indexOfTab,
   moveTab as reorderTabModel,
-  neighbourIdOnClose,
   pushClosedTab,
   sessionTabs,
   takeClosedTab
@@ -523,18 +522,12 @@ async function activateTab(id) {
 
 async function closeTab(id) {
   const closing = state.tabs.find(tab => tab.id === id);
-  const neighbour = neighbourIdOnClose(state.tabs, id);
 
   const payload = await runCommand("browser_tab_close", { id });
   if (!payload) return;
 
   rememberClosedTab(closing);
   applyTabs(payload);
-
-  if (neighbour !== null && state.activeTabId !== neighbour) {
-    await activateTab(neighbour);
-    return;
-  }
   syncActiveTab();
 }
 

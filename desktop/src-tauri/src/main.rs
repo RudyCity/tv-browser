@@ -117,6 +117,9 @@ fn calculate_content_layout(
 #[derive(Debug, Clone)]
 struct TabInfo {
     id: u64,
+    /// Tab that was active when this one opened. Closing a tab returns there
+    /// instead of jumping to a strip neighbour the user never visited.
+    opener: Option<u64>,
     private: bool,
     title: String,
     url: String,
@@ -151,18 +154,23 @@ impl TabCollection {
         self.tabs.iter_mut().find(|tab| tab.id == id)
     }
 
-    /// Removes a tab and moves the active selection to its neighbour. Returns
-    /// the number of tabs that remain.
+    /// Removes a tab and moves the active selection to its opener, or to the
+    /// tab that slid into its slot when the opener is already gone. Returns the
+    /// number of tabs that remain.
     fn close(&mut self, id: u64) -> Result<usize, String> {
         let index = self
             .tabs
             .iter()
             .position(|tab| tab.id == id)
             .ok_or_else(|| "Tab no longer exists".to_string())?;
+        let was_active = self.active == Some(id);
+        let opener = self.tabs[index].opener;
         self.tabs.remove(index);
-        if self.active == Some(id) {
-            let next_index = index.min(self.tabs.len().saturating_sub(1));
-            self.active = self.tabs.get(next_index).map(|tab| tab.id);
+        if was_active {
+            let neighbour = index.min(self.tabs.len().saturating_sub(1));
+            self.active = opener
+                .filter(|opener_id| self.find(*opener_id).is_some())
+                .or_else(|| self.tabs.get(neighbour).map(|tab| tab.id));
         }
         Ok(self.tabs.len())
     }
@@ -863,8 +871,10 @@ fn browser_tab_new(
             .tabs
             .lock()
             .map_err(|error| format!("Tab lock failed: {error}"))?;
+        let opener = collection.active;
         collection.tabs.push(TabInfo {
             id,
+            opener,
             private: incognito,
             title: title.unwrap_or_default(),
             url: target
@@ -886,19 +896,46 @@ fn browser_tab_new(
     Ok(payload)
 }
 
+/// Shows the tab's content view when it has a page and hides it while the tab
+/// still sits on the home screen. Activation and close both go through here so
+/// exactly one view stays visible after either path.
+fn reveal_tab(app: &tauri::AppHandle, id: u64) -> Result<(), String> {
+    let view = match app.get_webview(&content_label(id)) {
+        Some(view) => view,
+        None => return Ok(()),
+    };
+
+    let url = app
+        .state::<BrowserState>()
+        .tabs
+        .lock()
+        .ok()
+        .and_then(|collection| collection.find(id).map(|tab| tab.url.clone()))
+        .unwrap_or_default();
+
+    if url.is_empty() {
+        view.hide().map_err(|error| error.to_string())?;
+        return Ok(());
+    }
+
+    view.show().map_err(|error| error.to_string())?;
+    let _ = view.set_zoom(state_zoom(app, id));
+    emit_navigation_state(app, &view, id);
+    Ok(())
+}
+
 #[tauri::command(async)]
 fn browser_tab_activate(app: tauri::AppHandle, id: u64) -> Result<Value, String> {
     let state = app.state::<BrowserState>();
 
-    let (target_url, others) = {
+    let others = {
         let mut collection = state
             .tabs
             .lock()
             .map_err(|error| format!("Tab lock failed: {error}"))?;
-        let target_url = collection
-            .find(id)
-            .map(|tab| tab.url.clone())
-            .ok_or_else(|| "Tab no longer exists".to_string())?;
+        if collection.find(id).is_none() {
+            return Err("Tab no longer exists".to_string());
+        }
         let others: Vec<u64> = collection
             .tabs
             .iter()
@@ -906,7 +943,7 @@ fn browser_tab_activate(app: tauri::AppHandle, id: u64) -> Result<Value, String>
             .map(|tab| tab.id)
             .collect();
         collection.active = Some(id);
-        (target_url, others)
+        others
     };
 
     for other in others {
@@ -915,15 +952,7 @@ fn browser_tab_activate(app: tauri::AppHandle, id: u64) -> Result<Value, String>
         }
     }
 
-    if let Some(view) = app.get_webview(&content_label(id)) {
-        if target_url.is_empty() {
-            let _ = view.hide();
-        } else {
-            view.show().map_err(|error| error.to_string())?;
-            let _ = view.set_zoom(state_zoom(&app, id));
-            emit_navigation_state(&app, &view, id);
-        }
-    }
+    reveal_tab(&app, id)?;
 
     let payload = state.tabs_payload();
     emit_tabs(&app);
@@ -943,12 +972,13 @@ fn state_zoom(app: &tauri::AppHandle, id: u64) -> f64 {
 fn browser_tab_close(app: tauri::AppHandle, window: Window, id: u64) -> Result<Value, String> {
     let state = app.state::<BrowserState>();
 
-    let remaining = {
+    let (remaining, was_active) = {
         let mut collection = state
             .tabs
             .lock()
             .map_err(|error| format!("Tab lock failed: {error}"))?;
-        collection.close(id)?
+        let was_active = collection.active == Some(id);
+        (collection.close(id)?, was_active)
     };
 
     if let Some(view) = app.get_webview(&content_label(id)) {
@@ -976,12 +1006,26 @@ fn browser_tab_close(app: tauri::AppHandle, window: Window, id: u64) -> Result<V
             .map_err(|error| format!("Tab lock failed: {error}"))?;
         collection.tabs.push(TabInfo {
             id: new_id,
+            opener: None,
             private: false,
             title: String::new(),
             url: String::new(),
             zoom: 1.0,
         });
         collection.active = Some(new_id);
+    } else if was_active {
+        // Closing the active tab only re-points the selection in the model, so
+        // the surviving tab's view has to be brought back explicitly.
+        if let Some(active_id) = state
+            .tabs
+            .lock()
+            .ok()
+            .and_then(|collection| collection.active)
+        {
+            if let Err(error) = reveal_tab(&app, active_id) {
+                let _ = app.emit("browser-layout-error", error);
+            }
+        }
     }
 
     let payload = state.tabs_payload();
@@ -1628,6 +1672,7 @@ mod tests {
     fn sample_tab(id: u64) -> TabInfo {
         TabInfo {
             id,
+            opener: None,
             private: false,
             title: format!("Tab {id}"),
             url: format!("https://example.com/{id}"),
@@ -1663,6 +1708,37 @@ mod tests {
 
         collection.close(1).unwrap();
         assert_eq!(collection.active, Some(0));
+    }
+
+    #[test]
+    fn closing_a_new_tab_returns_to_the_tab_that_opened_it() {
+        let opened_from_middle = TabInfo {
+            opener: Some(1),
+            ..sample_tab(3)
+        };
+        let mut collection = collection_with(
+            vec![sample_tab(0), sample_tab(1), sample_tab(2), opened_from_middle],
+            Some(3),
+        );
+
+        assert_eq!(collection.close(3).unwrap(), 3);
+        assert_eq!(collection.active, Some(1));
+        assert_eq!(tab_ids(&collection), vec![0, 1, 2]);
+    }
+
+    #[test]
+    fn closing_a_new_tab_falls_back_when_its_opener_is_gone() {
+        let opened_from_closed_tab = TabInfo {
+            opener: Some(7),
+            ..sample_tab(2)
+        };
+        let mut collection = collection_with(
+            vec![sample_tab(0), sample_tab(1), opened_from_closed_tab],
+            Some(2),
+        );
+
+        collection.close(2).unwrap();
+        assert_eq!(collection.active, Some(1));
     }
 
     #[test]

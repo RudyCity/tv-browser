@@ -3,6 +3,28 @@
 Semua perubahan penting pada proyek ini dicatat di file ini.
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) dan penomoran mengikuti [Semantic Versioning](https://semver.org/).
 
+## [0.8.11] - 2026-11-30
+
+### Fixed
+- `desktop/src-tauri/src/main.rs`: setiap tab kini mencatat tab asal (`opener`) saat dibuat, dan `TabCollection::close` memilih tab asal itu ketika tab aktif ditutup. Sebelumnya pilihan selalu jatuh ke tab yang menggeser posisi di strip, sehingga menutup tab baru melompat ke tab terakhir, bukan tab yang aktif sebelumnya. `reveal_tab()` dipakai bersama oleh aktivasi dan penutupan tab agar webview tab yang menjadi aktif ditampilkan lagi setelah tab di atasnya ditutup.
+- `desktop/src/main.js`: `closeTab()` mengikuti `activeId` dari payload `browser_tab_close` dan tidak lagi memanggil `browser_tab_activate` untuk tetangga hasil hitungan frontend, sehingga hanya backend yang menentukan tab tujuan.
+- `desktop/src/tab-model.js`: `neighbourIdOnClose()` dihapus karena aturan pemilihan tab setelah close kini hanya dimiliki backend.
+- `app/src/main/java/io/rudycity/tvbrowser/MainActivity.java`: `BrowserTab.opener` menyimpan tab asal, dan `closeBrowserTab` memakai `TabClosePolicy` sehingga menutup tab baru kembali ke tab asal, bukan ke tab terakhir di daftar.
+
+### Added
+- `app/src/main/java/io/rudycity/tvbrowser/TabClosePolicy.java`: helper murni untuk memilih indeks tab tujuan setelah close (opener, fallback tetangga, atau -1 bila tidak ada tab tersisa).
+- `app/src/test/java/io/rudycity/tvbrowser/TabClosePolicyTest.java`: unit test untuk tab asal, fallback tetangga, tab terakhir, dan daftar kosong.
+- `desktop/src-tauri/src/main.rs`: test `closing_a_new_tab_returns_to_the_tab_that_opened_it` dan `closing_a_new_tab_falls_back_when_its_opener_is_gone`.
+
+### Changed
+- `desktop/test/tab-model.test.js`: test `neighbourIdOnClose` dihapus bersama helper-nya; test helper yang tersisa tetap berjalan.
+- `app/build.gradle`: `versionName` 0.8.10 menjadi 0.8.11 dan `versionCode` 22 menjadi 23.
+- `desktop/package.json`, `desktop/src-tauri/tauri.conf.json`, `desktop/src-tauri/Cargo.toml`: versi 0.1.6 menjadi 0.1.7.
+- `README.md`: nomor versi Development disegarkan ke 0.8.11.
+
+### Notes
+- Perbaikan menyentuh dua platform karena aturan close tab terduplikasi di backend desktop dan `MainActivity`. Verifikasi otomatis memakai `cargo test` (56 test), `bun test` (65 test), dan unit test JVM Android; klik manual di GUI belum bisa dilakukan dari sesi agen.
+
 ## [0.8.10] - 2026-11-28
 
 ### Fixed

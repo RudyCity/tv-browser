@@ -4,7 +4,6 @@ import {
   cycleTabId,
   indexOfTab,
   moveTab,
-  neighbourIdOnClose,
   pushClosedTab,
   sessionTabs,
   takeClosedTab
@@ -28,34 +27,13 @@ test("indexOfTab reports positions and rejects unknown ids", () => {
   assert.equal(indexOfTab(sampleTabs(), null), -1);
 });
 
-test("a single tab has no neighbour and nothing to cycle to", () => {
-  assert.equal(neighbourIdOnClose([{ id: 7 }], 7), null);
+test("a single tab has nothing to cycle to", () => {
   assert.equal(cycleTabId([{ id: 7 }], 7, 1), null);
   assert.equal(cycleTabId([{ id: 7 }], 7, -1), null);
 });
 
-test("closing the last tab selects the previous tab", () => {
-  assert.equal(neighbourIdOnClose(sampleTabs(), 3), 2);
-});
-
-test("closing a middle tab selects the tab that slides into its slot", () => {
-  assert.equal(neighbourIdOnClose(sampleTabs(), 2), 3);
-});
-
-test("closing the first tab selects the new first tab", () => {
-  assert.equal(neighbourIdOnClose(sampleTabs(), 1), 2);
-});
-
-test("closing a background tab follows the same neighbour rule", () => {
-  const background = sampleTabs().map(tab => ({ ...tab, active: false }));
-  assert.equal(neighbourIdOnClose(background, 2), 3);
-  assert.equal(neighbourIdOnClose(background, 3), 2);
-});
-
 test("unknown ids never invent a neighbour or reorder tabs", () => {
   const tabs = sampleTabs();
-  assert.equal(neighbourIdOnClose(tabs, 99), null);
-  assert.equal(neighbourIdOnClose(tabs, null), null);
   assert.equal(cycleTabId(tabs, 99, 1), 1);
   assert.equal(cycleTabId(tabs, 99, -1), 3);
   assert.equal(moveTab(tabs, 99, 0), tabs);
@@ -130,7 +108,6 @@ test("session tabs drop private tabs and keep the restorable shape", () => {
 
 test("non-array inputs fall back to empty results", () => {
   assert.equal(indexOfTab(null, 1), -1);
-  assert.equal(neighbourIdOnClose(undefined, 1), null);
   assert.equal(cycleTabId({}, 1, 1), null);
   assert.deepEqual(moveTab("tabs", 1, 0), []);
   assert.deepEqual(pushClosedTab(null, { url: "https://a.example/" }, 5), [{ url: "https://a.example/" }]);
@@ -147,7 +124,6 @@ test("operations never mutate their inputs", () => {
   Object.freeze(tabs);
   Object.freeze(stack);
 
-  assert.equal(neighbourIdOnClose(tabs, 2), 3);
   assert.equal(cycleTabId(tabs, 2, 1), 3);
   assert.notEqual(moveTab(tabs, 1, 2), tabs);
   assert.equal(moveTab(tabs, 99, 0), tabs);

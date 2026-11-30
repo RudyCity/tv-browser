@@ -88,6 +88,8 @@ public final class MainActivity extends ComponentActivity {
         int progress;
         long navigationSequence;
         boolean privateMode;
+        /** Tab that was active when this one opened; closing returns there. */
+        BrowserTab opener;
     }
     private final List<BrowserTab> tabs = new ArrayList<>();
     private BrowserTab activeTab;
@@ -911,6 +913,7 @@ public final class MainActivity extends ComponentActivity {
         tab.privateMode = privateMode;
         tab.reason = selected.reason;
         BrowserTab previous = activeTab;
+        tab.opener = previous;
         if (previous != null) {
             previous.home = homeRequested;
             previous.loading = pageLoading;
@@ -1009,7 +1012,8 @@ public final class MainActivity extends ComponentActivity {
             // Closing the last tab opens one clean home, not a fictitious tab 0.
             createBrowserTab(prefs.getString(ENGINE, EnginePolicy.AUTO), null);
         } else if (wasActive) {
-            switchBrowserTab(Math.min(index, tabs.size() - 1));
+            int openerIndex = tab.opener == null ? -1 : tabs.indexOf(tab.opener);
+            switchBrowserTab(TabClosePolicy.targetIndex(index, tabs.size(), openerIndex));
         }
         persistTabs();
         syncTabsToChrome();
