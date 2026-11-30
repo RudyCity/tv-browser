@@ -19,6 +19,12 @@ public final class WebViewTabSessionSmokeTest {
         field.setAccessible(true);
         return field.get(activity);
     }
+    private static Object invoke(MainActivity activity, String name,
+                                 Class<?>[] types, Object... args) throws Exception {
+        Method method = MainActivity.class.getDeclaredMethod(name, types);
+        method.setAccessible(true);
+        return method.invoke(activity, args);
+    }
     @Test public void backgroundTabIsIndependentAndCanBeClosed() {
         try (ActivityScenario<MainActivity> app = ActivityScenario.launch(MainActivity.class)) {
             app.onActivity(activity -> {
@@ -45,6 +51,31 @@ public final class WebViewTabSessionSmokeTest {
                     assertEquals(View.VISIBLE, first.view().getVisibility());
                 } catch (Exception ex) {
                     throw new AssertionError("Independent WebView tabs failed", ex);
+                }
+            });
+        }
+    }
+
+    /** Closing a new tab must return to the tab the user came from, not the strip end. */
+    @Test public void closingANewTabReturnsToThePreviousActiveTab() {
+        try (ActivityScenario<MainActivity> app = ActivityScenario.launch(MainActivity.class)) {
+            app.onActivity(activity -> {
+                try {
+                    invoke(activity, "switchBrowserTab", new Class<?>[]{int.class}, 0);
+                    BrowserEngine opener = (BrowserEngine) field(activity, "engine");
+                    assertTrue((Boolean) invoke(activity, "createBrowserTab",
+                            new Class<?>[]{String.class, String.class}, "auto", null));
+                    BrowserEngine fresh = (BrowserEngine) field(activity, "engine");
+                    assertNotSame(opener, fresh);
+                    int freshIndex = ((List<?>) field(activity, "tabs")).size() - 1;
+
+                    invoke(activity, "closeBrowserTab", new Class<?>[]{int.class}, freshIndex);
+
+                    assertSame("Closing a new tab must return to the tab used before it",
+                            opener, field(activity, "engine"));
+                    assertEquals(View.VISIBLE, opener.view().getVisibility());
+                } catch (Exception ex) {
+                    throw new AssertionError("Close-to-previous-tab WebView lifecycle failed", ex);
                 }
             });
         }

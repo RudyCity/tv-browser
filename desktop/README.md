@@ -38,8 +38,12 @@ depends on that API.
   `Ctrl+Shift+N` for a private tab, `Ctrl+W` to close, `Ctrl+Shift+T` to reopen
   the most recently closed tab, and `Ctrl+Tab` or `Ctrl+Shift+Tab` to cycle.
   Tabs can be reordered by dragging, and `ArrowLeft`, `ArrowRight`, `Home` and
-  `End` move between tabs while the strip has keyboard focus. Closing the last
-  tab opens a fresh blank tab.
+  `End` move between tabs while the strip has keyboard focus. Closing the active
+  tab selects the tab that was active before it, falling back to the tab that
+  slid into its slot when that tab is already gone; closing the last tab opens a
+  fresh blank tab. Rust owns this selection and returns `activeId` in the
+  `browser_tab_close` payload, so the local UI must follow the payload instead
+  of computing its own neighbour.
 - Session restore: on launch the app reopens the tabs from the previous session
   with their page titles and zoom, and selects the tab that was active. Private
   tabs are never stored.

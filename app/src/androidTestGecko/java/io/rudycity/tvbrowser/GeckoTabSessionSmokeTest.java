@@ -54,4 +54,30 @@ public final class GeckoTabSessionSmokeTest {
             });
         }
     }
+
+    /** Closing a new tab must return to the tab the user came from, not the strip end. */
+    @Test public void closingANewTabReturnsToThePreviousActiveTab() {
+        try (ActivityScenario<MainActivity> app = ActivityScenario.launch(MainActivity.class)) {
+            app.onActivity(activity -> {
+                try {
+                    invoke(activity, "switchBrowserTab", new Class<?>[]{int.class}, 0);
+                    BrowserEngine opener = (BrowserEngine) field(activity, "engine");
+                    assertTrue((Boolean) invoke(activity, "createBrowserTab",
+                            new Class<?>[]{String.class, String.class}, "auto", null));
+                    BrowserEngine fresh = (BrowserEngine) field(activity, "engine");
+                    assertNotSame("New tab keeps its own renderer", opener, fresh);
+                    int freshIndex = ((List<?>) field(activity, "tabs")).size() - 1;
+
+                    invoke(activity, "closeBrowserTab", new Class<?>[]{int.class}, freshIndex);
+
+                    assertSame("Closing a new tab must return to the tab used before it",
+                            opener, field(activity, "engine"));
+                    assertEquals(View.VISIBLE, opener.view().getVisibility());
+                } catch (Exception exception) {
+                    throw new AssertionError("Close-to-previous-tab Gecko lifecycle failed",
+                            exception);
+                }
+            });
+        }
+    }
 }

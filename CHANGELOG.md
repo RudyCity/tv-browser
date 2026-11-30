@@ -3,6 +3,31 @@
 Semua perubahan penting pada proyek ini dicatat di file ini.
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) dan penomoran mengikuti [Semantic Versioning](https://semver.org/).
 
+## [0.8.12] - 2026-11-30
+
+### Changed
+- `desktop/src-tauri/src/main.rs`: pemilihan tab setelah close kini memakai tab yang aktif sebelumnya untuk semua tab, bukan hanya tab baru. `TabCollection` menyimpan `previous_active`, `activate()` mencatat tab yang digantikan, dan `close()` kembali ke tab itu sebelum jatuh ke tetangga strip. Field `TabInfo.opener` dihapus karena aturan pemilihan tab tidak lagi disimpan per tab.
+- `desktop/src-tauri/src/main.rs`: pengalihan popup ke tab peminta juga memakai `activate()`, sehingga tab yang digantikan ikut tercatat.
+- `app/src/main/java/io/rudycity/tvbrowser/MainActivity.java`: `previousActiveTab` dicatat saat tab dibuat atau dipindah dan dikosongkan saat semua sesi tab dibersihkan; `closeBrowserTab` memakai aturan yang sama seperti desktop.
+- `app/src/main/java/io/rudycity/tvbrowser/TabClosePolicy.java`: parameter `openerIndex` menjadi `previousActiveIndex` dan dokumentasi aturan diperbarui.
+- `desktop/README.md`: menjelaskan bahwa Rust menentukan tab aktif setelah close lewat payload `browser_tab_close`, sehingga UI lokal tidak boleh menghitung tetangga sendiri.
+
+### Added
+- `app/src/androidTestPreview/java/io/rudycity/tvbrowser/WebViewTabSessionSmokeTest.java`: skenario `closingANewTabReturnsToThePreviousActiveTab` untuk WebView, memakai tiga tab dan memeriksa renderer serta visibilitas tab asal.
+- `app/src/androidTestGecko/java/io/rudycity/tvbrowser/GeckoTabSessionSmokeTest.java`: skenario yang sama untuk GeckoView.
+- `desktop/src-tauri/src/main.rs`: test `closing_a_new_tab_returns_to_the_tab_used_before_it`, `closing_a_tab_falls_back_when_the_tab_used_before_it_is_gone`, dan `activating_a_tab_remembers_the_tab_that_was_active`.
+- `app/src/test/java/io/rudycity/tvbrowser/TabClosePolicyTest.java`: test disesuaikan ke semantik tab-aktif-sebelumnya, termasuk fallback dan daftar tab kosong.
+
+### Changed (versi dan dokumentasi)
+- `app/build.gradle`: `versionName` 0.8.11 menjadi 0.8.12 dan `versionCode` 23 menjadi 24.
+- `desktop/package.json`, `desktop/src-tauri/tauri.conf.json`, `desktop/src-tauri/Cargo.toml`: versi 0.1.7 menjadi 0.1.8.
+- `README.md`: nomor versi Development disegarkan ke 0.8.12.
+
+### Notes
+- Verifikasi: `cargo test` di `desktop/src-tauri` lulus (57 test, 0 gagal pada tree commit ini), `testLegacyDebugUnitTest`, `testPreviewDebugUnitTest`, dan `testGeckoDebugUnitTest` sama-sama BUILD SUCCESSFUL dengan `TabClosePolicyTest` 4/4 di tiga flavour, serta `compilePreviewDebugAndroidTestJavaWithJavac` dan `compileGeckoDebugAndroidTestJavaWithJavac` berhasil.
+- Flavour gecko memakai project terpisah `gecko-build` dan Gradle 9.3.1 karena AGP 9.1.1 menolak Gradle 8.14.3 yang dipakai project root.
+- Smoke test emulator baru diverifikasi sampai kompilasi; eksekusi `connected*AndroidTest` tetap berjalan di CI emulator karena sesi ini tidak memiliki device.
+
 ## [0.8.11] - 2026-11-30
 
 ### Fixed

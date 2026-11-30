@@ -88,11 +88,11 @@ public final class MainActivity extends ComponentActivity {
         int progress;
         long navigationSequence;
         boolean privateMode;
-        /** Tab that was active when this one opened; closing returns there. */
-        BrowserTab opener;
     }
     private final List<BrowserTab> tabs = new ArrayList<>();
     private BrowserTab activeTab;
+    /** Tab used before the current one; closing the active tab returns there. */
+    private BrowserTab previousActiveTab;
     private FrameLayout engineSlot;
     private String engineReason;
     private EditText address;
@@ -874,6 +874,7 @@ public final class MainActivity extends ComponentActivity {
     private void clearAllTabSessions() {
         if (activeTab != null) hideFullscreen();
         activeTab = null;
+        previousActiveTab = null;
         engine = null;
         for (BrowserTab tab : new ArrayList<>(tabs)) {
             if (tab.browser == null) continue;
@@ -913,7 +914,7 @@ public final class MainActivity extends ComponentActivity {
         tab.privateMode = privateMode;
         tab.reason = selected.reason;
         BrowserTab previous = activeTab;
-        tab.opener = previous;
+        previousActiveTab = previous;
         if (previous != null) {
             previous.home = homeRequested;
             previous.loading = pageLoading;
@@ -973,6 +974,7 @@ public final class MainActivity extends ComponentActivity {
             activeTab.browser.onPause();
             activeTab.browser.view().setVisibility(View.GONE);
         }
+        previousActiveTab = activeTab;
         activeTab = selected;
         engine = selected.browser;
         engineReason = selected.reason;
@@ -1000,6 +1002,8 @@ public final class MainActivity extends ComponentActivity {
         if (popupDialog != null) popupDialog.dismiss();
         if (downloadDialog != null) downloadDialog.dismiss();
         BrowserTab tab = tabs.remove(index);
+        BrowserTab previous = previousActiveTab;
+        if (previous == tab) previousActiveTab = null;
         boolean wasActive = tab == activeTab;
         if (wasActive) {
             hideFullscreen();
@@ -1012,8 +1016,8 @@ public final class MainActivity extends ComponentActivity {
             // Closing the last tab opens one clean home, not a fictitious tab 0.
             createBrowserTab(prefs.getString(ENGINE, EnginePolicy.AUTO), null);
         } else if (wasActive) {
-            int openerIndex = tab.opener == null ? -1 : tabs.indexOf(tab.opener);
-            switchBrowserTab(TabClosePolicy.targetIndex(index, tabs.size(), openerIndex));
+            int previousIndex = previous == null ? -1 : tabs.indexOf(previous);
+            switchBrowserTab(TabClosePolicy.targetIndex(index, tabs.size(), previousIndex));
         }
         persistTabs();
         syncTabsToChrome();

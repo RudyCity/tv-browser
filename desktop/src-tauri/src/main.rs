@@ -117,9 +117,6 @@ fn calculate_content_layout(
 #[derive(Debug, Clone)]
 struct TabInfo {
     id: u64,
-    /// Tab that was active when this one opened. Closing a tab returns there
-    /// instead of jumping to a strip neighbour the user never visited.
-    opener: Option<u64>,
     private: bool,
     title: String,
     url: String,
@@ -142,6 +139,9 @@ impl TabInfo {
 struct TabCollection {
     tabs: Vec<TabInfo>,
     active: Option<u64>,
+    /// Tab that was active before the current one. Closing the active tab
+    /// returns there so the selection follows the user's last visit.
+    previous_active: Option<u64>,
     next_id: u64,
 }
 
@@ -154,9 +154,22 @@ impl TabCollection {
         self.tabs.iter_mut().find(|tab| tab.id == id)
     }
 
-    /// Removes a tab and moves the active selection to its opener, or to the
-    /// tab that slid into its slot when the opener is already gone. Returns the
-    /// number of tabs that remain.
+    /// Selects a tab and remembers the one it replaces. Re-selecting the
+    /// current tab leaves the memory untouched.
+    fn activate(&mut self, id: u64) -> Result<(), String> {
+        if self.find(id).is_none() {
+            return Err("Tab no longer exists".to_string());
+        }
+        if self.active != Some(id) {
+            self.previous_active = self.active;
+            self.active = Some(id);
+        }
+        Ok(())
+    }
+
+    /// Removes a tab and moves the active selection to the tab used before it,
+    /// or to the tab that slid into its slot when that tab is already gone.
+    /// Returns the number of tabs that remain.
     fn close(&mut self, id: u64) -> Result<usize, String> {
         let index = self
             .tabs
@@ -164,13 +177,16 @@ impl TabCollection {
             .position(|tab| tab.id == id)
             .ok_or_else(|| "Tab no longer exists".to_string())?;
         let was_active = self.active == Some(id);
-        let opener = self.tabs[index].opener;
+        let previous = self.previous_active;
         self.tabs.remove(index);
         if was_active {
             let neighbour = index.min(self.tabs.len().saturating_sub(1));
-            self.active = opener
-                .filter(|opener_id| self.find(*opener_id).is_some())
+            self.active = previous
+                .filter(|previous_id| self.find(*previous_id).is_some())
                 .or_else(|| self.tabs.get(neighbour).map(|tab| tab.id));
+            self.previous_active = None;
+        } else if self.previous_active == Some(id) {
+            self.previous_active = None;
         }
         Ok(self.tabs.len())
     }
@@ -570,9 +586,9 @@ fn build_content_webview(
                     })
                     .unwrap_or_default();
                 if let Ok(mut collection) = state.tabs.lock() {
-                    if collection.find(id).is_some() {
-                        collection.active = Some(id);
-                    }
+                    // The popup navigates the tab that requested it, so that tab
+                    // becomes active again and remembers whatever it replaced.
+                    let _ = collection.activate(id);
                 }
 
                 let navigation = match main_thread_handle.get_webview(&content_label(id)) {
@@ -871,10 +887,9 @@ fn browser_tab_new(
             .tabs
             .lock()
             .map_err(|error| format!("Tab lock failed: {error}"))?;
-        let opener = collection.active;
+        collection.previous_active = collection.active;
         collection.tabs.push(TabInfo {
             id,
-            opener,
             private: incognito,
             title: title.unwrap_or_default(),
             url: target
@@ -933,16 +948,13 @@ fn browser_tab_activate(app: tauri::AppHandle, id: u64) -> Result<Value, String>
             .tabs
             .lock()
             .map_err(|error| format!("Tab lock failed: {error}"))?;
-        if collection.find(id).is_none() {
-            return Err("Tab no longer exists".to_string());
-        }
         let others: Vec<u64> = collection
             .tabs
             .iter()
             .filter(|tab| tab.id != id)
             .map(|tab| tab.id)
             .collect();
-        collection.active = Some(id);
+        collection.activate(id)?;
         others
     };
 
@@ -1006,12 +1018,12 @@ fn browser_tab_close(app: tauri::AppHandle, window: Window, id: u64) -> Result<V
             .map_err(|error| format!("Tab lock failed: {error}"))?;
         collection.tabs.push(TabInfo {
             id: new_id,
-            opener: None,
             private: false,
             title: String::new(),
             url: String::new(),
             zoom: 1.0,
         });
+        collection.previous_active = None;
         collection.active = Some(new_id);
     } else if was_active {
         // Closing the active tab only re-points the selection in the model, so
@@ -1672,7 +1684,6 @@ mod tests {
     fn sample_tab(id: u64) -> TabInfo {
         TabInfo {
             id,
-            opener: None,
             private: false,
             title: format!("Tab {id}"),
             url: format!("https://example.com/{id}"),
@@ -1689,6 +1700,7 @@ mod tests {
             next_id: tabs.iter().map(|tab| tab.id).max().unwrap_or(0) + 1,
             tabs,
             active,
+            previous_active: None,
         }
     }
 
@@ -1711,34 +1723,49 @@ mod tests {
     }
 
     #[test]
-    fn closing_a_new_tab_returns_to_the_tab_that_opened_it() {
-        let opened_from_middle = TabInfo {
-            opener: Some(1),
-            ..sample_tab(3)
-        };
-        let mut collection = collection_with(
-            vec![sample_tab(0), sample_tab(1), sample_tab(2), opened_from_middle],
-            Some(3),
-        );
+    fn closing_a_new_tab_returns_to_the_tab_used_before_it() {
+        let mut collection =
+            collection_with(vec![sample_tab(0), sample_tab(1), sample_tab(2)], Some(2));
+        collection.previous_active = Some(0);
 
-        assert_eq!(collection.close(3).unwrap(), 3);
-        assert_eq!(collection.active, Some(1));
-        assert_eq!(tab_ids(&collection), vec![0, 1, 2]);
+        assert_eq!(collection.close(2).unwrap(), 2);
+        assert_eq!(collection.active, Some(0));
+        assert_eq!(collection.previous_active, None);
     }
 
     #[test]
-    fn closing_a_new_tab_falls_back_when_its_opener_is_gone() {
-        let opened_from_closed_tab = TabInfo {
-            opener: Some(7),
-            ..sample_tab(2)
-        };
-        let mut collection = collection_with(
-            vec![sample_tab(0), sample_tab(1), opened_from_closed_tab],
-            Some(2),
-        );
+    fn closing_a_tab_falls_back_when_the_tab_used_before_it_is_gone() {
+        let mut collection =
+            collection_with(vec![sample_tab(0), sample_tab(1), sample_tab(2)], Some(2));
+        collection.previous_active = Some(7);
 
         collection.close(2).unwrap();
         assert_eq!(collection.active, Some(1));
+    }
+
+    #[test]
+    fn activating_a_tab_remembers_the_tab_that_was_active() {
+        let mut collection = collection_with(vec![sample_tab(0), sample_tab(1)], Some(0));
+
+        collection.activate(1).unwrap();
+        assert_eq!(collection.active, Some(1));
+        assert_eq!(collection.previous_active, Some(0));
+
+        // Re-selecting the current tab must not turn it into its own memory.
+        collection.activate(1).unwrap();
+        assert_eq!(collection.previous_active, Some(0));
+
+        // A closed memory tab falls back instead of resurrecting a dead id.
+        collection.close(1).unwrap();
+        assert_eq!(collection.active, Some(0));
+        assert_eq!(collection.previous_active, None);
+
+        let mut stale = collection_with(vec![sample_tab(0), sample_tab(1)], Some(1));
+        stale.previous_active = Some(1);
+        assert!(stale.activate(9).is_err());
+        stale.close(1).unwrap();
+        assert_eq!(stale.active, Some(0));
+        assert_eq!(stale.previous_active, None);
     }
 
     #[test]
