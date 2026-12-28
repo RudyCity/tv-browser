@@ -74,6 +74,8 @@ const startupUrlInput = $("#settings-startup-url");
 const startupEngineSelect = $("#settings-engine");
 const defaultZoomSelect = $("#settings-default-zoom");
 const languageSelect = $("#settings-language");
+const adBlockToggle = $("#settings-adblock-toggle");
+const adBlockCount = $("#settings-adblock-count");
 
 const PERMISSION_KIND_KEYS = Object.freeze({
   camera: "settings.permissionCamera",
@@ -123,6 +125,8 @@ const state = {
   findCountKey: null,
   findCountParams: null,
   chromeHeight: 0,
+  adBlockStats: null,
+  adBlockHosts: 0,
   sessionTimer: 0,
   layoutFrame: 0,
   closedTabs: [],
@@ -228,6 +232,8 @@ function populateSettingsControls() {
     defaultZoomSelect.append(option);
   }
   defaultZoomSelect.value = String(state.settings.defaultZoom);
+  adBlockToggle.checked = state.settings.adBlock;
+  renderAdBlockStatus();
 }
 
 function saveSettings(patch) {
@@ -236,6 +242,37 @@ function saveSettings(patch) {
   applyTheme();
   if (state.settings.language !== previousLanguage) applyLanguage();
   return state.settings;
+}
+
+function renderAdBlockStatus() {
+  if (!adBlockCount) return;
+
+  if (!state.settings.adBlock) {
+    adBlockCount.textContent = "";
+    return;
+  }
+
+  const stats = state.adBlockStats;
+  if (!stats || stats.tabId !== state.activeTabId) {
+    adBlockCount.textContent = t("settings.adBlockIdle");
+    return;
+  }
+
+  adBlockCount.textContent = t("settings.adBlockCount", { count: stats.blocked });
+}
+
+async function applyAdBlock() {
+  const enabled = state.settings.adBlock;
+  const result = await runCommand("browser_adblock_set", { enabled });
+  if (!result) {
+    setStatus(t("status.adBlockFailed", { reason: t("status.unknownError") }));
+    return false;
+  }
+
+  if (typeof result.hosts === "number") state.adBlockHosts = result.hosts;
+  if (!enabled) state.adBlockStats = null;
+  renderAdBlockStatus();
+  return true;
 }
 
 /* Permissions --------------------------------------------------------- */
@@ -1290,6 +1327,15 @@ function bindEvents() {
     void applyZoom(state.settings.defaultZoom);
   });
 
+  adBlockToggle.addEventListener("change", () => {
+    const enabled = adBlockToggle.checked;
+    saveSettings({ adBlock: enabled });
+    void applyAdBlock().then(applied => {
+      if (!applied) return;
+      setStatus(t(enabled ? "status.adBlockOn" : "status.adBlockOff"));
+    });
+  });
+
   $("#permission-form").addEventListener("submit", event => {
     event.preventDefault();
     const originInput = $("#permission-origin");
@@ -1638,6 +1684,23 @@ function bindNativeEvents() {
     setProgress("failed");
     showError(null, url || state.pageUrl, payload.reason);
   }).catch(error => console.error("Page probe listener unavailable", error));
+
+  listen("browser-adblock-stats", event => {
+    const payload = event.payload || {};
+    if (payload.tabId !== state.activeTabId) return;
+
+    state.adBlockStats = {
+      tabId: payload.tabId,
+      blocked: Number(payload.blocked) || 0
+    };
+    renderAdBlockStatus();
+  }).catch(error => console.error("Ad block stats listener unavailable", error));
+
+  listen("browser-adblock-error", event => {
+    setStatus(t("status.adBlockFailed", {
+      reason: String(event.payload || t("status.unknownError"))
+    }));
+  }).catch(error => console.error("Ad block error listener unavailable", error));
 }
 
 /* Startup ------------------------------------------------------------- */
@@ -1682,6 +1745,7 @@ async function start() {
   setStatus(t("status.ready"));
   await syncPermissions();
   reportChromeHeight();
+  await applyAdBlock();
   await restoreSession();
   renderDashboard();
   syncBookmarkButton();

@@ -183,6 +183,16 @@
             <p class="settings-hint" data-i18n="settings.startupHint">Startup restores the tabs from your last session. Private tabs are never restored.</p>
           </section>
 
+          <section class="settings-card" aria-labelledby="settings-adblock">
+            <h3 id="settings-adblock" data-i18n="settings.adBlock">Ad blocking</h3>
+            <label class="option">
+              <input id="settings-adblock-toggle" type="checkbox" />
+              <span data-i18n="settings.adBlockAutomatic">Block ads and trackers automatically</span>
+            </label>
+            <p class="settings-hint" data-i18n="settings.adBlockHint">Matching requests are cancelled inside the page, and on Windows also inside the webview before they leave. This is a built-in host list, not a filter-list engine, so some ads still load.</p>
+            <p class="settings-hint" id="settings-adblock-count" aria-live="polite"></p>
+          </section>
+
           <section class="settings-card" aria-labelledby="settings-privacy">
             <h3 id="settings-privacy" data-i18n="settings.privacy">Privacy</h3>
             <p class="settings-hint" data-i18n="settings.privacyHint">Cookies and site data are shared by every normal tab in this profile. Clearing them signs you out of sites.</p>
@@ -217,7 +227,8 @@
             <h3 id="settings-about" data-i18n="settings.about">About this build</h3>
             <ul class="about-list">
               <li data-i18n="settings.aboutEngine">Native page engine: your operating system webview (WebView2, WebKitGTK or WKWebView).</li>
-              <li data-i18n="settings.aboutMissing">Not available: extensions, ad filtering, multi-window popups and code signing.</li>
+              <li data-i18n="settings.aboutAdBlock">Ad blocking cancels requests in the page on every platform, and inside WebView2 on Windows only.</li>
+              <li data-i18n="settings.aboutMissing">Not available: extensions, multi-window popups and code signing.</li>
               <li data-i18n="settings.aboutPrivate">Private tabs are isolated from normal tabs but downloads still write to disk.</li>
             </ul>
           </section>

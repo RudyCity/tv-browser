@@ -85,7 +85,11 @@ depends on that API.
   which becomes the active tab. This is a single-view fallback, not a new tab or
   popup window. Other popup URL schemes are denied.
 - Settings cover the language, theme, search engine, home address, the default
-  zoom, site permissions and local data clearing.
+  zoom, ad blocking, site permissions and local data clearing.
+- Ad blocking is on by default and its switch lives in Settings. It refuses
+  requests to a built-in list of advertising and tracking hosts and hides common
+  ad containers. The settings card reports how many requests the current page
+  had blocked.
 - The interface ships in English and Indonesian. The selected language applies
   immediately to the toolbar, data managers, settings, status messages and
   dialogs, and is stored with the other settings.
@@ -103,9 +107,8 @@ Downloads started from a private tab still write a file to disk, and every
 private tab shares the same incognito session.
 
 Not implemented in this desktop target: tab tear-off, multiple windows, split
-view, extension or userscript support, ad and tracker filtering, resuming an
-interrupted download after a restart, synchronized browser data, an in-app
-updater, and code signing.
+view, extension or userscript support, resuming an interrupted download after a
+restart, synchronized browser data, an in-app updater, and code signing.
 
 An interrupted transfer keeps its partial file on disk and is listed as
 `interrupted` after a restart; it is not resumed automatically, because the
@@ -115,10 +118,19 @@ A failed load is detected by inspecting the finished document for the webview's
 error page. A page that never finishes loading keeps the progress bar until the
 next navigation, because the native load events report no failure status.
 
-Ad and tracker filtering is not implemented. Tauri stores a web resource request
-hook, but neither `tauri-runtime-wry` nor `wry` invokes it for HTTP(S) requests
-in this stack, so a filter would need a local proxy or a different engine
-integration. The permission prompt is also limited: the native permission
+Ad blocking has two layers. Tauri stores a web resource request hook, but neither
+`tauri-runtime-wry` nor `wry` invokes it for HTTP(S) requests in this stack, so
+the portable hook cannot filter anything. Windows therefore reaches the WebView2
+COM API directly and refuses matching requests inside the renderer before they
+leave it. Every platform, Linux and macOS included, also gets a document-start
+script that cancels matching `fetch`, `XMLHttpRequest`, beacon and element-source
+requests and hides common advertising containers.
+
+Neither layer is a proxy or a filter-list engine. A page that fetches an
+advertisement from a host outside the built-in list, or that the webview loads
+before the document-start script runs, is not blocked. Changing the switch takes
+effect immediately in open tabs; a tab that has not been created yet picks it up
+when it is opened. The permission prompt is also limited: the native permission
 callback is synchronous and reports only the permission kind, so a request is
 denied first and the notice with the allow action follows, instead of blocking
 the request while the user decides.
@@ -140,7 +152,7 @@ the request while the user decides.
 | Bookmarks and history | Supported | Supported | Supported | Searchable local managers; stored in the local UI webview profile |
 | Clear browsing data | Supported | Supported | Supported | Cookies and site data for the shared profile, plus history and download activity |
 | Extensions / WebExtensions | Not implemented | Not implemented | Not implemented | No extension runtime, store or install flow |
-| Ad/tracker filtering | Not implemented | Not implemented | Not implemented | No filter-list engine or blocking rules shipped |
+| Ad/tracker filtering | Supported (native WebView2 filter and in-page layer) | Supported (in-page layer) | Supported (in-page layer) | Built-in host list plus cosmetic hiding; no filter-list engine, and the settings card reports blocked requests for the current page |
 | Multi-window / popup windows | Not implemented | Not implemented | Not implemented | HTTP(S) popup targets open in the tab that requested them |
 | Code signing | Not configured in CI | Not configured in CI | Not configured in CI | Current macOS CI artifact is unsigned; no production signing identity is configured |
 | Notarization | Not applicable | Not applicable | Not configured | macOS public distribution still requires Apple Developer ID signing and notarization |

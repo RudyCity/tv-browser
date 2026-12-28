@@ -140,9 +140,11 @@ public final class ExtensionUi {
         String text = host == null ? "Open an HTTP/HTTPS website to view protection for that site."
                 : "Site: " + host + "\n"
                     + "Protection: " + (active ? "On" : "Off or unavailable") + "\n"
-                    + "Blocked subresource requests this page: " + total + "\n\n"
-                    + "These numbers cover only a small built-in tracker list. "
-                    + "Older Android 4.4 / API 19-20 disables interception to protect top-level navigation.";
+                    + "Blocked subresource requests this page: " + total + "\n"
+                    + "Built-in filter: " + ExtensionPolicy.trackerHostCount()
+                    + " ad and tracker hosts, plus cosmetic hiding of common ad containers.\n\n"
+                    + "This is not a full filter list. Older Android 4.4 / API 19-20 disables "
+                    + "interception to protect top-level navigation.";
         AlertDialog.Builder dialog = RudyDialogUi.builder(activity)
                 .setTitle("Tracker protection")
                 .setMessage(text)

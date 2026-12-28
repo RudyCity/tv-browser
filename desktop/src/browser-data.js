@@ -21,6 +21,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   searchEngine: "google",
   startupUrl: "",
   defaultZoom: 1,
+  adBlock: true,
   permissions: Object.freeze({})
 });
 
@@ -293,6 +294,8 @@ export function normalizeSettings(value) {
     searchEngine: normalizeSearchEngine(source.searchEngine),
     startupUrl: normalizeStartupUrl(source.startupUrl),
     defaultZoom: clampZoom(source.defaultZoom ?? DEFAULT_SETTINGS.defaultZoom),
+    adBlock:
+      typeof source.adBlock === "boolean" ? source.adBlock : DEFAULT_SETTINGS.adBlock,
     permissions: normalizePermissions(source.permissions)
   };
 }

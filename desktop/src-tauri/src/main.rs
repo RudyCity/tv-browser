@@ -5,7 +5,10 @@ use std::{
     fs,
     path::{Path, PathBuf},
     process::Command,
-    sync::Mutex,
+    sync::{
+        atomic::{AtomicBool, AtomicUsize, Ordering},
+        Arc, Mutex,
+    },
 };
 
 use serde_json::{json, Value};
@@ -18,6 +21,9 @@ use tauri::{
 };
 use url::Url;
 
+mod adblock;
+#[cfg(windows)]
+mod adblock_windows;
 mod downloads;
 
 use downloads::DownloadManager;
@@ -216,6 +222,73 @@ impl Default for BrowserState {
             tabs: Mutex::new(TabCollection::default()),
             chrome_height: Mutex::new(DEFAULT_CHROME_HEIGHT),
             permissions: Mutex::new(HashMap::new()),
+        }
+    }
+}
+
+/// Ad block switch shared with the native filter and the in-page layer.
+///
+/// The switch lives here rather than in the webview profile because the native
+/// WebView2 handler runs on the UI thread and cannot read the profile.
+struct AdBlockState {
+    enabled: Arc<AtomicBool>,
+    /// Requests refused by the native filter since the last page load, per tab.
+    native: Mutex<HashMap<u64, Arc<AtomicUsize>>>,
+}
+
+impl Default for AdBlockState {
+    fn default() -> Self {
+        Self {
+            // Blocking is on out of the box: the feature is meant to work
+            // without the user finding the switch first.
+            enabled: Arc::new(AtomicBool::new(true)),
+            native: Mutex::new(HashMap::new()),
+        }
+    }
+}
+
+impl AdBlockState {
+    fn enabled(&self) -> bool {
+        self.enabled.load(Ordering::Relaxed)
+    }
+
+    fn set_enabled(&self, enabled: bool) {
+        self.enabled.store(enabled, Ordering::Relaxed);
+    }
+
+    /// Counter for one tab, created on first use.
+    fn native_counter(&self, tab_id: u64) -> Arc<AtomicUsize> {
+        let mut counters = match self.native.lock() {
+            Ok(counters) => counters,
+            Err(error) => error.into_inner(),
+        };
+        counters
+            .entry(tab_id)
+            .or_insert_with(|| Arc::new(AtomicUsize::new(0)))
+            .clone()
+    }
+
+    fn reset_native(&self, tab_id: u64) {
+        if let Ok(counters) = self.native.lock() {
+            if let Some(counter) = counters.get(&tab_id) {
+                counter.store(0, Ordering::Relaxed);
+            }
+        }
+    }
+
+    fn take_native(&self, tab_id: u64) -> u64 {
+        match self.native.lock() {
+            Ok(counters) => counters
+                .get(&tab_id)
+                .map(|counter| counter.swap(0, Ordering::Relaxed) as u64)
+                .unwrap_or(0),
+            Err(_) => 0,
+        }
+    }
+
+    fn forget(&self, tab_id: u64) {
+        if let Ok(mut counters) = self.native.lock() {
+            counters.remove(&tab_id);
         }
     }
 }
@@ -442,6 +515,45 @@ fn probe_page(app: &tauri::AppHandle, webview: &tauri::webview::Webview, tab_id:
     }
 }
 
+/// Read the number of requests the in-page layer refused in the loaded document.
+fn parse_blocked_count(raw: &str) -> u64 {
+    fn dig(value: &Value) -> Option<u64> {
+        match value {
+            Value::Number(number) => number.as_u64(),
+            Value::String(text) => {
+                if let Ok(parsed) = text.trim().parse::<u64>() {
+                    return Some(parsed);
+                }
+                serde_json::from_str::<Value>(text)
+                    .ok()
+                    .and_then(|inner| dig(&inner))
+            }
+            _ => None,
+        }
+    }
+
+    serde_json::from_str::<Value>(raw.trim())
+        .ok()
+        .and_then(|value| dig(&value))
+        .unwrap_or(0)
+}
+
+fn report_adblock_stats(app: &tauri::AppHandle, webview: &tauri::webview::Webview, tab_id: u64) {
+    let handle = app.clone();
+    let _ = webview.eval_with_callback(adblock::count_script(), move |result| {
+        let state = handle.state::<AdBlockState>();
+        let blocked = parse_blocked_count(&result) + state.take_native(tab_id);
+        let _ = handle.emit(
+            "browser-adblock-stats",
+            json!({
+                "tabId": tab_id,
+                "blocked": blocked,
+                "enabled": state.enabled()
+            }),
+        );
+    });
+}
+
 fn layout_content_views(app: &tauri::AppHandle, window: &Window) -> Result<(), String> {
     let scale_factor = window.scale_factor().map_err(|error| error.to_string())?;
     let physical_size = window.inner_size().map_err(|error| error.to_string())?;
@@ -548,7 +660,10 @@ fn build_content_webview(
     fs::create_dir_all(&download_directory).map_err(|error| error.to_string())?;
     let download_dir = download_directory.clone();
 
+    let adblock_enabled = app.state::<AdBlockState>().enabled();
+
     let mut builder = WebviewBuilder::new(&label, WebviewUrl::External(initial_url))
+        .initialization_script_for_all_frames(adblock::init_script(adblock_enabled))
         .on_navigation(is_allowed_browser_url)
         .on_new_window(move |url, _features| {
             let popup_url = url.as_str().to_string();
@@ -658,8 +773,19 @@ fn build_content_webview(
             let tabs_payload = navigation_handle.state::<BrowserState>().tabs_payload();
             let _ = navigation_handle.emit("browser-tabs-changed", tabs_payload);
             emit_navigation_state(&navigation_handle, &webview, id);
-            if matches!(payload.event(), PageLoadEvent::Finished) {
-                probe_page(&navigation_handle, &webview, id, url.clone());
+            match payload.event() {
+                PageLoadEvent::Started => {
+                    let state = navigation_handle.state::<AdBlockState>();
+                    state.reset_native(id);
+                    // The document-start script carries the policy from tab
+                    // creation; this keeps a later toggle from being undone by
+                    // the next navigation in an already-open tab.
+                    let _ = webview.eval(adblock::policy_script(state.enabled()));
+                }
+                PageLoadEvent::Finished => {
+                    probe_page(&navigation_handle, &webview, id, url.clone());
+                    report_adblock_stats(&navigation_handle, &webview, id);
+                }
             }
         })
         .on_document_title_changed(move |_webview, title| {
@@ -723,6 +849,21 @@ fn build_content_webview(
         )
         .map_err(|error| error.to_string())?;
     view.hide().map_err(|error| error.to_string())?;
+
+    #[cfg(windows)]
+    {
+        let state = app.state::<AdBlockState>();
+        let report_handle = app.clone();
+        let reporter: adblock_windows::Reporter = Arc::new(move |message: String| {
+            let _ = report_handle.emit("browser-adblock-error", message);
+        });
+        adblock_windows::install(
+            &view,
+            Arc::clone(&state.enabled),
+            state.native_counter(id),
+            reporter,
+        );
+    }
 
     Ok(view)
 }
@@ -997,6 +1138,7 @@ fn browser_tab_close(app: tauri::AppHandle, window: Window, id: u64) -> Result<V
         let _ = view.close();
     }
     app.state::<NavigationHistory>().forget(id);
+    app.state::<AdBlockState>().forget(id);
 
     if remaining == 0 {
         let new_id = {
@@ -1257,6 +1399,33 @@ fn browser_permissions_set(
     Ok(())
 }
 
+/// Turn ad and tracker blocking on or off and apply it to the open tabs.
+///
+/// The frontend owns the stored preference; this command is the bridge to the
+/// native filter and the in-page layer.
+#[tauri::command(async)]
+fn browser_adblock_set(app: tauri::AppHandle, enabled: bool) -> Value {
+    let state = app.state::<AdBlockState>();
+    state.set_enabled(enabled);
+
+    let script = adblock::policy_script(enabled);
+    let open: Vec<u64> = match app.state::<BrowserState>().tabs.lock() {
+        Ok(collection) => collection.tabs.iter().map(|tab| tab.id).collect(),
+        Err(_) => Vec::new(),
+    };
+    for tab_id in open {
+        if let Some(webview) = app.get_webview(&content_label(tab_id)) {
+            let _ = webview.eval(&script);
+        }
+    }
+
+    json!({
+        "enabled": enabled,
+        "hosts": adblock::host_count(),
+        "native": cfg!(windows)
+    })
+}
+
 #[tauri::command(async)]
 fn browser_clear_site_data(app: tauri::AppHandle) -> Result<(), String> {
     let ids: Vec<u64> = app
@@ -1348,6 +1517,7 @@ fn main() {
             browser_get_zoom,
             browser_find,
             browser_permissions_set,
+            browser_adblock_set,
             browser_clear_site_data,
             browser_open_path,
             browser_toggle_fullscreen,
@@ -1360,6 +1530,7 @@ fn main() {
             app.manage(BrowserState::default());
             app.manage(NavigationHistory::default());
             app.manage(DownloadManager::default());
+            app.manage(AdBlockState::default());
 
             let window = tauri::Window::builder(app, "main")
                 .title(WINDOW_TITLE)
@@ -1649,6 +1820,45 @@ mod tests {
         assert_eq!(encoded["text"], 12);
 
         assert!(parse_script_result("not json").is_none());
+    }
+
+    #[test]
+    fn blocked_count_accepts_plain_and_double_encoded_values() {
+        assert_eq!(parse_blocked_count("7"), 7);
+        assert_eq!(parse_blocked_count(r#""7""#), 7);
+        assert_eq!(parse_blocked_count(r#""\"7\"""#), 7);
+        assert_eq!(parse_blocked_count("  12 \n"), 12);
+    }
+
+    #[test]
+    fn blocked_count_falls_back_to_zero() {
+        assert_eq!(parse_blocked_count(""), 0);
+        assert_eq!(parse_blocked_count("undefined"), 0);
+        assert_eq!(parse_blocked_count("null"), 0);
+        assert_eq!(parse_blocked_count("-3"), 0);
+        assert_eq!(parse_blocked_count(r#"{"blocked":4}"#), 0);
+    }
+
+    #[test]
+    fn adblock_state_tracks_the_switch_and_per_tab_counters() {
+        let state = AdBlockState::default();
+        assert!(state.enabled(), "blocking is on by default");
+
+        state.set_enabled(false);
+        assert!(!state.enabled());
+
+        let counter = state.native_counter(3);
+        counter.store(5, Ordering::Relaxed);
+        assert_eq!(state.take_native(3), 5);
+        assert_eq!(state.take_native(3), 0, "taking the count resets it");
+
+        counter.store(2, Ordering::Relaxed);
+        state.reset_native(3);
+        assert_eq!(state.take_native(3), 0);
+
+        counter.store(1, Ordering::Relaxed);
+        state.forget(3);
+        assert_eq!(state.take_native(3), 0, "a closed tab drops its counter");
     }
 
     #[test]

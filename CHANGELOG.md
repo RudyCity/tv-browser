@@ -3,6 +3,27 @@
 Semua perubahan penting pada proyek ini dicatat di file ini.
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) dan penomoran mengikuti [Semantic Versioning](https://semver.org/).
 
+## [0.8.13] - 2026-11-30
+
+### Added
+- `desktop/src-tauri/src/adblock.rs`: satu daftar host iklan/pelacak bawaan berisi 83 sufiks, pencocokan pada batas label, pengecualian same-site dan main-frame, serta generator script document-start. Browser desktop sebelumnya tidak punya pemblokir iklan sama sekali; pengguna harus memasang proxied blocker sendiri untuk hasil serupa.
+- `desktop/src-tauri/src/adblock_windows.rs`: lapisan jaringan asli untuk Windows lewat COM WebView2. Hook `on_web_resource_request` milik Tauri tidak pernah dipanggil `tauri-runtime-wry` untuk HTTP(S) di stack ini, sehingga filter dipasang langsung ke `ICoreWebView2` untuk semua resource context kecuali `DOCUMENT`. Permintaan yang cocok dijawab 403 sebelum keluar dari renderer.
+- `desktop/src/browser-data.js`, `desktop/index.html`, `desktop/src/main.js`, `desktop/src/strings.js`: setelan `adBlock` yang aktif secara default, kartu "Ad blocking" di Settings dengan sakelar dan jumlah permintaan yang diblokir per halaman, dalam bahasa Inggris dan Indonesia.
+- `app/src/main/java/io/rudycity/tvbrowser/ExtensionScripts.java`: `TRACKER_COSMETIC`, script document-end yang menyembunyikan kontainer iklan umum. Sebelumnya pemblokir Android hanya menolak request dan tidak menyentuh markup iklan yang sudah terlanjur di-parse.
+- `desktop/src-tauri/src/main.rs` dan `app/src/main/java/io/rudycity/tvbrowser/ExtensionPolicy.java`: test untuk pencocokan host, pengecualian main-frame dan same-site, jumlah entri filter, isi script cosmetic, serta pencacah permintaan per tab.
+
+### Changed
+- `app/src/main/java/io/rudycity/tvbrowser/ExtensionPolicy.java`: daftar host naik dari 9 entri menjadi 83 entri yang sama dengan daftar desktop, mencakup jaringan iklan besar, exchange, pengukuran, dan SDK mobile. Alasannya: daftar lama hanya menutup Google, AppNexus, The Trade Desk, Scorecard Research dan Hotjar sehingga sebagian besar iklan lolos.
+- `app/src/main/java/io/rudycity/tvbrowser/WebViewEngine.java`: `injectPageExtensions` menyuntikkan script cosmetic iklan pada setiap halaman selesai dimuat bila add-on ad blocker aktif untuk URL tersebut.
+- `app/src/main/java/io/rudycity/tvbrowser/ExtensionUi.java`: dialog status proteksi kini menampilkan jumlah host filter dan menyebut lapisan cosmetic, bukan lagi menyebut "daftar kecil".
+- `desktop/README.md`, `README.md`: klaim "ad and tracker filtering is not implemented" diganti dengan batasan yang sebenarnya. Kedua lapisan berjalan, tetapi keduanya bukan proxy maupun mesin filter-list, dan iklan dari host di luar daftar tetap termuat.
+- `desktop/src-tauri/Cargo.toml`: menambah dependensi `webview2-com` dan `windows` khusus target Windows dengan versi yang sama seperti yang sudah ada di `Cargo.lock`.
+
+### Notes
+- Verifikasi: `cargo test` (70 test, 0 gagal), `cargo clippy --all-targets -- -D warnings` (bersih), `cargo fmt --check` (bersih), `bun test` (68 test, 0 gagal), `bun run build` (sukses), `:app:testLegacyDebugUnitTest`, `:app:testPreviewDebugUnitTest` dan `:compose-ui:testDebugUnitTest` (BUILD SUCCESSFUL).
+- Versi 0.8.13 (`versionCode` 25) di `app/build.gradle` dan desktop 0.1.9 di `desktop/package.json`, `desktop/src-tauri/tauri.conf.json`, serta `desktop/src-tauri/Cargo.toml` sudah dinaikkan pada commit ini.
+- Daftar host Android dan desktop tidak bisa berbagi satu sumber karena satu modul JVM dan satu modul Rust; kedua berkas saling merujuk di komentar dan harus diubah bersama.
+
 ## [0.8.12] - 2026-11-30
 
 ### Changed

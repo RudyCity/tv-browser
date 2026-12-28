@@ -147,6 +147,30 @@ test("settings default to English until another language is chosen", () => {
   assert.equal(normalizeSettings({ theme: "light" }).language, "en");
 });
 
+test("ad blocking is on until the user turns it off", () => {
+  assert.equal(DEFAULT_SETTINGS.adBlock, true);
+  assert.equal(getSettings(createStorage()).adBlock, true);
+  assert.equal(normalizeSettings(null).adBlock, true);
+  assert.equal(normalizeSettings({ adBlock: false }).adBlock, false);
+  assert.equal(normalizeSettings({ adBlock: true }).adBlock, true);
+});
+
+test("an invalid stored ad block value falls back to enabled", () => {
+  assert.equal(normalizeSettings({ adBlock: "no" }).adBlock, true);
+  assert.equal(normalizeSettings({ adBlock: 0 }).adBlock, true);
+  assert.equal(normalizeSettings({ adBlock: null }).adBlock, true);
+});
+
+test("the ad block choice survives a settings round trip", () => {
+  const storage = createStorage();
+
+  updateSettings({ adBlock: false }, storage);
+  assert.equal(getSettings(storage).adBlock, false);
+
+  updateSettings({ adBlock: true }, storage);
+  assert.equal(getSettings(storage).adBlock, true);
+});
+
 test("settings saved before the language existed fall back to English", () => {
   const storage = createStorage({
     "rudy.browser.desktop.settings.v1": JSON.stringify({

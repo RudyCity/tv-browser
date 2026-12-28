@@ -47,4 +47,46 @@ public class ExtensionPolicyTest {
         assertTrue(ExtensionPolicy.knownId(ExtensionPolicy.TV_NAVIGATION));
         assertTrue(ExtensionPolicy.knownId(ExtensionPolicy.VIDEO_TOOLS));
     }
+
+    @Test public void filterCoversTheDocumentedAdNetworks() {
+        assertTrue(ExtensionPolicy.trackerHostCount() >= 60);
+        String[] blocked = {
+                "doubleclick.net",
+                "pagead2.googlesyndication.com",
+                "stats.g.doubleclick.net",
+                "www.googletagmanager.com",
+                "ads.pinterest.com",
+                "cdn.taboola.com",
+                "widgets.outbrain.com",
+                "static.criteo.net",
+                "connect.facebook.net",
+                "sb.scorecardresearch.com"
+        };
+        for (String host : blocked) {
+            assertTrue(host, ExtensionPolicy.shouldBlockResource("https://example.org",
+                    "https://" + host + "/collect", false));
+        }
+    }
+
+    @Test public void filterLeavesFirstPartyVideoAndLookalikesAlone() {
+        assertFalse(ExtensionPolicy.shouldBlockResource("https://example.org",
+                "https://googlevideo.com/videoplayback", false));
+        assertFalse(ExtensionPolicy.shouldBlockResource("https://example.org",
+                "https://example.org/app.js", false));
+        assertFalse(ExtensionPolicy.shouldBlockResource("https://example.org",
+                "https://cdn.example.org/app.js", false));
+        assertFalse(ExtensionPolicy.shouldBlockResource("https://example.org",
+                "https://notdoubleclick.net/x.js", false));
+        assertFalse(ExtensionPolicy.shouldBlockResource("https://ads.example.org",
+                "https://ads.example.org/own.js", false));
+    }
+
+    @Test public void cosmeticScriptHidesOnlyAdvertisingContainers() {
+        String script = ExtensionScripts.TRACKER_COSMETIC;
+        assertTrue(script.startsWith("(function(){"));
+        assertTrue(script.contains("ins.adsbygoogle"));
+        assertTrue(script.contains("display:none!important"));
+        assertTrue(script.contains("__tvbrowser_adblock_cosmetic"));
+        assertFalse(script.contains("img{"));
+    }
 }

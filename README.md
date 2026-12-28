@@ -4,7 +4,7 @@
 
 [Rudy Browser 0.8.5 Beta](https://github.com/RudyCity/tv-browser) incorporates the overhauled Rudy Design System v2, modern edge-to-edge system bar insets (`.navigationBarsPadding()`), dynamic segmented Tab Manager, Unsplash-powered custom Home atmosphere with Speed Dial, and modernized dialogs.
 
-VersionName 0.8.12 / versionCode 24; no native Chromium AAR is bundled. Every change is recorded in [CHANGELOG.md](CHANGELOG.md).
+VersionName 0.8.13 / versionCode 25; no native Chromium AAR is bundled. Every change is recorded in [CHANGELOG.md](CHANGELOG.md).
 
 ## Download / GitHub Pre-release (18 November 2026)
 
@@ -177,7 +177,8 @@ need separate fixes. Do not disable Play Protect or Android security checks.
 
 - Back, forward, home, reload, address/search, bookmarks, recent history, WebView zoom,
   desktop user-agent toggle, clear cache/history, and controlled downloads
-- Extension controls: built-in ad/tracker protection, dark mode, site-scoped userscripts,
+- Extension controls: built-in ad/tracker protection (request filtering plus cosmetic
+  hiding of common ad containers), dark mode, site-scoped userscripts,
   TV navigation helper and HTML5 video controls
 - Conditional renderer selection: Auto / Embedded Chromium (when genuinely present) /
   System WebView. **A Chrome browser APK is not an embeddable Chromium AAR.**

@@ -1,6 +1,6 @@
 [package]
 name = "rudy-browser-desktop"
-version = "0.1.8"
+version = "0.1.9"
 description = "Rudy Browser desktop application"
 authors = ["RudyCity"]
 edition = "2021"
@@ -16,3 +16,13 @@ url = "2"
 # needed because sites serve downloads over HTTPS. native-tls is used so the
 # build does not pull in a second TLS stack on top of the platform one.
 reqwest = { version = "0.13", default-features = false, features = ["stream", "native-tls"] }
+
+# Ad blocking reaches the WebView2 COM API directly because the portable Tauri
+# resource-request hook is never invoked by the current runtime. Versions match
+# the ones already resolved in Cargo.lock through wry.
+[target."cfg(windows)".dependencies]
+webview2-com = "=0.39.1"
+windows = { version = "=0.62.2", features = [
+    "Win32_System_Com",
+    "Win32_Globalization",
+] }

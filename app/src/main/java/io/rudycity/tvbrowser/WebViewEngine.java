@@ -260,6 +260,9 @@ public final class WebViewEngine implements BrowserEngine {
     private void injectPageExtensions(WebView webView, String url) {
         if (destroyed || Build.VERSION.SDK_INT < 19) return;
         if (ExtensionPolicy.host(url) != null
+                && extensions.enabledForUrl(ExtensionPolicy.AD_BLOCKER, url))
+            webView.evaluateJavascript(ExtensionScripts.TRACKER_COSMETIC, null);
+        if (ExtensionPolicy.host(url) != null
                 && extensions.enabledForUrl(ExtensionPolicy.DARK_MODE, url))
             webView.evaluateJavascript(ExtensionScripts.DARK_MODE, null);
         if (extensions.enabledForUrl(ExtensionPolicy.TV_NAVIGATION, url))
