@@ -1,10 +1,10 @@
 # Rudy Browser — Android phone, tablet and TV browser
 
-## Development 0.8.5 Beta: Edge-to-edge UI, Rudy Design System v2 & Flagship Modals
+## Development 0.8.11 Beta: consistent Android tab restoration
 
 [Rudy Browser 0.8.5 Beta](https://github.com/RudyCity/tv-browser) incorporates the overhauled Rudy Design System v2, modern edge-to-edge system bar insets (`.navigationBarsPadding()`), dynamic segmented Tab Manager, Unsplash-powered custom Home atmosphere with Speed Dial, and modernized dialogs.
 
-VersionName 0.8.10 / versionCode 22; no native Chromium AAR is bundled. Every change is recorded in [CHANGELOG.md](CHANGELOG.md).
+VersionName 0.8.11 / versionCode 23; no native Chromium AAR is bundled. Every change is recorded in [CHANGELOG.md](CHANGELOG.md).
 
 ## Download / GitHub Pre-release (18 November 2026)
 
@@ -182,8 +182,10 @@ need separate fixes. Do not disable Play Protect or Android security checks.
 - Conditional renderer selection: Auto / Embedded Chromium (when genuinely present) /
   System WebView. **A Chrome browser APK is not an embeddable Chromium AAR.**
 - Conservative popup confirmation displays source, destination host and full URL.
-  User-initiated popups open in the current page after approval, not as real browser tabs;
-  multi-tab management is not yet implemented.
+  Approved web popups can open a real tab within the device tab limit.
+- Android restores normal tab addresses and the selected tab across process restarts.
+  Home remains Home, and a requested address is saved before its page finishes loading.
+  Private tabs are excluded; form contents and renderer back/forward stacks are not restored.
 
 ## Build and tests
 

@@ -57,11 +57,13 @@ jobs:
       - name: Verify signatures, package IDs and security policy for each ABI
         run: |
           set -euo pipefail
+          version_info=$(python3 scripts/android-version.py)
+          read -r version_code version_name <<< "$version_info"
           for APK in dist/gecko/*.apk; do
             "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
             "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "package: name='io.rudycity.tvbrowser.gecko159' "
             "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "targetSdkVersion:'36'"
-            "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "versionCode='12' versionName='0.8.0-gecko'"
+            "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "versionCode='$version_code' versionName='$version_name-gecko'"
             "$ANDROID_HOME/build-tools/35.0.0/aapt" dump xmltree "$APK" AndroidManifest.xml | grep -E 'usesCleartextTraffic.*0x0([^a-fA-F0-9]|$)'
             sha256sum "$APK"
           done

@@ -132,17 +132,7 @@ public final class MainActivity extends ComponentActivity {
                 savedInstanceState.containsKey("restorable_tabs")) {
             ArrayList<String> urls =
                     savedInstanceState.getStringArrayList("restorable_tabs");
-            if (urls != null && !urls.isEmpty()) {
-                final int count = Math.min(urls.size(), maxTabs());
-                for (int i = 0; i < count; i++) {
-                    if (i > 0 && !createBrowserTab(prefs.getString(ENGINE, EnginePolicy.AUTO),
-                            null)) break;
-                    if (UrlTools.isWebUrl(urls.get(i))) open(urls.get(i));
-                    else home();
-                }
-                switchBrowserTab(Math.min(
-                        savedInstanceState.getInt("selected_tab", 0), tabs.size() - 1));
-            }
+            restoreTabs(urls, savedInstanceState.getInt("selected_tab", 0));
         } else if (UrlTools.isWebUrl(restored)) open(restored);
         else if (savedInstanceState == null) restorePersistedTabs();
         restoringSession = false;
@@ -156,55 +146,61 @@ public final class MainActivity extends ComponentActivity {
     }
 
     @Override protected void onSaveInstanceState(Bundle outState) {
-        if (activeTab != null && !activeTab.privateMode &&
-                engine != null && UrlTools.isWebUrl(engine.currentUrl()))
-            outState.putString("current_url", engine.currentUrl());
-        ArrayList<String> urls = new ArrayList<>();
-        int selected = 0;
-        for (BrowserTab tab : tabs) {
-            if (tab.privateMode) continue;
-            if (tab == activeTab) selected = urls.size();
-            String url = tab.browser == null ? null : tab.browser.currentUrl();
-            urls.add(UrlTools.isWebUrl(url) ? url : "");
+        TabRestorePolicy.Snapshot snapshot = restorableTabs();
+        if (activeTab != null && !activeTab.privateMode) {
+            String url = snapshot.urlAtSelection();
+            if (UrlTools.isWebUrl(url)) outState.putString("current_url", url);
         }
-        outState.putStringArrayList("restorable_tabs", urls);
-        outState.putInt("selected_tab", selected);
+        outState.putStringArrayList("restorable_tabs", new ArrayList<>(snapshot.urls()));
+        outState.putInt("selected_tab", snapshot.selected());
         super.onSaveInstanceState(outState);
+    }
+
+    private TabRestorePolicy.Snapshot restorableTabs() {
+        List<TabRestorePolicy.Tab> state = new ArrayList<>();
+        for (BrowserTab tab : tabs) {
+            state.add(new TabRestorePolicy.Tab(tab.privateMode, tab.home,
+                    tab.privateMode ? null : tab.url, tab == activeTab));
+        }
+        return TabRestorePolicy.snapshot(state);
     }
 
     /** Persists only eligible URLs; never form inputs, cookies or engine state. */
     private void persistTabs() {
         if (restoringSession || clearingBrowserData || tabs.isEmpty()) return;
+        TabRestorePolicy.Snapshot snapshot = restorableTabs();
         JSONArray urls = new JSONArray();
-        int selected = 0;
-        for (BrowserTab tab : tabs) {
-            // Private URLs and tab counts must never be written to persistent storage.
-            if (tab.privateMode) continue;
-            if (tab == activeTab) selected = urls.length();
-            String url = tab.browser == null ? null : tab.browser.currentUrl();
-            if (!UrlTools.isWebUrl(url)) url = tab.url;
-            urls.put(UrlTools.isWebUrl(url) ? url : "");
-        }
+        for (String url : snapshot.urls()) urls.put(url);
         prefs.edit().putString(RESTORE_TABS, urls.toString())
-                .putInt(RESTORE_SELECTED, selected).apply();
+                .putInt(RESTORE_SELECTED, snapshot.selected()).apply();
     }
 
     private void restorePersistedTabs() {
         try {
-            JSONArray urls = new JSONArray(prefs.getString(RESTORE_TABS, "[]"));
-            if (urls.length() == 0) return;
-            clearAllTabSessions();
-            int count = Math.min(urls.length(), maxTabs());
-            for (int i = 0; i < count; i++) {
-                String url = urls.optString(i, "");
-                if (!createBrowserTab(prefs.getString(ENGINE, EnginePolicy.AUTO),
-                        UrlTools.isWebUrl(url) ? url : null)) break;
+            JSONArray saved = new JSONArray(prefs.getString(RESTORE_TABS, "[]"));
+            ArrayList<String> urls = new ArrayList<>();
+            for (int i = 0; i < Math.min(saved.length(), maxTabs()); i++) {
+                urls.add(saved.optString(i, ""));
             }
-            if (!tabs.isEmpty()) switchBrowserTab(Math.min(
-                    Math.max(0, prefs.getInt(RESTORE_SELECTED, 0)), tabs.size() - 1));
+            restoreTabs(urls, prefs.getInt(RESTORE_SELECTED, 0));
         } catch (JSONException corrupt) {
             prefs.edit().remove(RESTORE_TABS).remove(RESTORE_SELECTED).apply();
         }
+    }
+
+    private void restoreTabs(List<String> urls, int selected) {
+        if (urls == null || urls.isEmpty()) return;
+        int count = Math.min(urls.size(), maxTabs());
+        for (int i = 0; i < count; i++) {
+            String url = UrlTools.isWebUrl(urls.get(i)) ? urls.get(i) : null;
+            if (i == 0 && activeTab != null) {
+                if (url != null) open(url);
+                else home();
+            } else if (!createBrowserTab(prefs.getString(ENGINE, EnginePolicy.AUTO), url)) {
+                break;
+            }
+        }
+        switchBrowserTab(TabRestorePolicy.selectedIndex(selected, tabs.size()));
     }
 
     @Override public void onConfigurationChanged(Configuration newConfig) {
@@ -1334,6 +1330,7 @@ public final class MainActivity extends ComponentActivity {
                 }
             }
         }
+        persistTabs();
         showComposeHome(false);
         engine.loadUrl(url);
         address.setText(url);
@@ -1348,6 +1345,7 @@ public final class MainActivity extends ComponentActivity {
             activeTab.home = true;
             activeTab.url = null;
         }
+        persistTabs();
         address.setText("");
         bookmarkButton.setText("☆");
         if (composeHome != null) {
