@@ -1,10 +1,10 @@
 # Rudy Browser — Android phone, tablet and TV browser
 
-## Development 0.8.11 Beta: consistent Android tab restoration
+## Development 0.8.12 Beta: modern Android Preview compatibility
 
 [Rudy Browser 0.8.5 Beta](https://github.com/RudyCity/tv-browser) incorporates the overhauled Rudy Design System v2, modern edge-to-edge system bar insets (`.navigationBarsPadding()`), dynamic segmented Tab Manager, Unsplash-powered custom Home atmosphere with Speed Dial, and modernized dialogs.
 
-VersionName 0.8.11 / versionCode 23; no native Chromium AAR is bundled. Every change is recorded in [CHANGELOG.md](CHANGELOG.md).
+VersionName 0.8.12 / versionCode 24; no native Chromium AAR is bundled. Every change is recorded in [CHANGELOG.md](CHANGELOG.md).
 
 ## Download / GitHub Pre-release (18 November 2026)
 
@@ -41,6 +41,19 @@ Until a genuine Chromium AAR is built, the native Chromium output is a **separat
 Android 10+ companion APK. Android 4.4–9 remains on System WebView. No automatic
 native-to-WebView process recovery or Chrome Web Store support exists inside the
 legacy APK.
+
+## Android target SDK compatibility
+
+The Compose Preview targets Android 15 (API 35) while retaining Android 5.0+
+(API 21+) device support. On Android 15, its existing browser controls stay
+inside the visible system bars, display cutout and keyboard insets. AndroidX
+back dispatch preserves browser navigation and full-screen exit. The optional
+native Chromium companion remains visible only through its known package name.
+
+Legacy retains target API 28 for older TV firmware; Gecko retains its separate
+target API 36. These are debug preview builds. A newer target SDK is not a
+guarantee of installation, Play Protect approval, Play Store policy compliance
+or production signing. Do not disable Play Protect to install a blocked APK.
 
 ## Network security: modern Preview versus old TVs
 

@@ -38,8 +38,8 @@ android {
         applicationId 'io.rudycity.tvbrowser'
         minSdk 19
         targetSdk 28
-        versionCode 23
-        versionName '0.8.11'
+        versionCode 24
+        versionName '0.8.12'
         testInstrumentationRunner 'android.test.InstrumentationTestRunner'
         manifestPlaceholders = [browserLabel: '@string/app_name', cleartextPolicy: 'true']
     }
@@ -55,6 +55,7 @@ android {
         preview {
             dimension 'renderer'
             minSdk 21
+            targetSdk 35
             testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
             applicationIdSuffix '.previewcompose071'
             versionNameSuffix '-preview'
@@ -66,7 +67,7 @@ android {
             dimension 'renderer'
             minSdk 26
             // Android API 36 target for modern phone/tablet distribution.
-            // Legacy/Compose Preview keep existing target and compatibility.
+            // Legacy keeps its older TV target; Preview independently targets 35.
             targetSdk 36
             applicationIdSuffix '.gecko159'
             versionNameSuffix '-gecko'

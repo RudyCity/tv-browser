@@ -46,6 +46,8 @@ jobs:
           "$AAPT" dump badging "$PREVIEW" | grep -F "application-label:'Rudy Browser'"
           "$AAPT" dump badging "$LEGACY" | grep -F "versionCode='$version_code' versionName='$version_name'"
           "$AAPT" dump badging "$PREVIEW" | grep -F "versionCode='$version_code' versionName='$version_name-preview'"
+          "$AAPT" dump badging "$LEGACY" | grep -Fx "targetSdkVersion:'28'"
+          "$AAPT" dump badging "$PREVIEW" | grep -Fx "targetSdkVersion:'35'"
           # Legacy Android TV intentionally allows HTTP; modern Preview must forbid it.
           "$AAPT" dump xmltree "$LEGACY" AndroidManifest.xml | grep -E 'usesCleartextTraffic.*0xffffffff'
           "$AAPT" dump xmltree "$PREVIEW" AndroidManifest.xml | grep -E 'usesCleartextTraffic.*0x0([^a-fA-F0-9]|$)'

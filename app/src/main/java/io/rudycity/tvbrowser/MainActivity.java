@@ -2,6 +2,7 @@ package io.rudycity.tvbrowser;
 
 import android.app.Activity;
 import androidx.activity.ComponentActivity;
+import androidx.activity.OnBackPressedCallback;
 import android.app.AlertDialog;
 import android.app.DownloadManager;
 import android.content.Context;
@@ -137,6 +138,7 @@ public final class MainActivity extends ComponentActivity {
         else if (savedInstanceState == null) restorePersistedTabs();
         restoringSession = false;
         persistTabs();
+        if ("preview".equals(BuildConfig.FLAVOR)) installPreviewBack();
     }
 
     @Override protected void onNewIntent(Intent intent) {
@@ -246,7 +248,11 @@ public final class MainActivity extends ComponentActivity {
         if (Build.VERSION.SDK_INT < 35 ||
                 getApplicationInfo().targetSdkVersion < 35 || root == null) return;
         root.setOnApplyWindowInsetsListener((view, insets) -> {
-            if (tvDevice || geckoFullscreen) {
+            if ("preview".equals(BuildConfig.FLAVOR)) {
+                Insets safe = insets.getInsets(WindowInsets.Type.systemBars()
+                        | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+                view.setPadding(safe.left, safe.top, safe.right, safe.bottom);
+            } else if (tvDevice || geckoFullscreen) {
                 view.setPadding(0, 0, 0, 0);
             } else {
                 Insets bars = insets.getInsets(WindowInsets.Type.systemBars());
@@ -2810,18 +2816,32 @@ public final class MainActivity extends ComponentActivity {
         return super.dispatchKeyEvent(event);
     }
 
-    @Override public void onBackPressed() {
+    private void installPreviewBack() {
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override public void handleOnBackPressed() {
+                if (handleBrowserBack()) return;
+                setEnabled(false);
+                try {
+                    getOnBackPressedDispatcher().onBackPressed();
+                } finally {
+                    setEnabled(true);
+                }
+            }
+        });
+    }
+
+    private boolean handleBrowserBack() {
         if (fullscreenView != null || geckoFullscreen) hideFullscreen();
         else if (cursorMode) toggleCursorMode();
         else if (!homeRequested) {
-            if (engine != null && engine.canGoBack()) {
-                engine.goBack();
-            } else {
-                home();
-            }
-        } else {
-            super.onBackPressed();
-        }
+            if (engine != null && engine.canGoBack()) engine.goBack();
+            else home();
+        } else return false;
+        return true;
+    }
+
+    @Override public void onBackPressed() {
+        if (!handleBrowserBack()) super.onBackPressed();
     }
 
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
