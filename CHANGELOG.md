@@ -3,6 +3,29 @@
 Semua perubahan penting pada proyek ini dicatat di file ini.
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) dan penomoran mengikuti [Semantic Versioning](https://semver.org/).
 
+## [0.8.12] - 2026-12-28
+
+### Changed
+- `app/build.gradle`: Preview memakai target SDK 35 dengan min SDK 21; Legacy tetap target 28 dan Gecko tetap target 36. Versi Android 0.8.12, versionCode 24.
+- `app/src/preview/AndroidManifest.xml` dan `app/src/main/java/io/rudycity/tvbrowser/MainActivity.java`: gunakan AndroidX back dispatch untuk Preview dan deklarasikan visibilitas hanya untuk paket companion Chromium opsional.
+- `.github/workflows/android-apk.yml`: pastikan target SDK Legacy dan Preview sesuai kontrak APK, selain pemeriksaan versi dan tanda tangan.
+- `README.md`: jelaskan batas dukungan dan instalasi Preview tanpa menonaktifkan Play Protect.
+
+### Fixed
+- `app/src/main/java/io/rudycity/tvbrowser/MainActivity.java`: pada Android 15, lindungi kontrol Preview dari system bars, cutout dan keyboard tanpa mengubah desain atau target varian Legacy.
+- `app/src/androidTestPreview/java/io/rudycity/tvbrowser/ModernPreviewCompatibilitySmokeTest.java`: uji target SDK Preview dan penerapan inset Android 15 pada root aktual.
+
+## [0.8.11] - 2026-12-28
+
+### Fixed
+- `app/src/main/java/io/rudycity/tvbrowser/MainActivity.java` dan `TabRestorePolicy.java`: simpan tujuan navigasi dan tab Home dengan aturan sama pada penyimpanan sesi dan instance state. Pemulihan memakai tab awal yang sudah tersedia, sehingga kegagalan membuka tab tambahan tidak menutup tab awal.
+
+### Changed
+- `app/src/test/java/io/rudycity/tvbrowser/TabRestorePolicyTest.java`: uji penyimpanan Home, tujuan navigasi, pilihan tab, dan batas pilihan setelah pemulihan.
+- `app/build.gradle`: versi Android 0.8.11, versionCode 23.
+- `.github/workflows/android-apk.yml`, `android-gecko.yml`, `signed-gecko-candidate.yml`, `scripts/android-version.py` dan `scripts/tests/test_android_version.py`: validasi versi APK dari konfigurasi checkout, sehingga pemeriksaan tetap ketat saat versi Android berubah.
+- `README.md`: jelaskan pemulihan sesi dan kemampuan tab yang sudah tersedia.
+
 ## [0.8.10] - 2026-11-28
 
 ### Fixed
