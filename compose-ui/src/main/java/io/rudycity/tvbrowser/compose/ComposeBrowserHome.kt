@@ -62,6 +62,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -337,7 +338,7 @@ internal fun RudyHomeContent(
         }
         val hasWallpaper = activeWallpaper != "none" && resId != 0
 
-        // Active Background Wallpaper (Unsplash - Free for Commercial Use)
+        // Keep the user's wallpaper choice but calm it behind readable theme surfaces.
         if (hasWallpaper) {
             Image(
                 painter = painterResource(id = resId),
@@ -345,58 +346,10 @@ internal fun RudyHomeContent(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()
             )
-            // Smart atmospheric vignette overlay for perfect contrast & readability
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        brush = if (palette.isDark) {
-                            Brush.verticalGradient(
-                                colors = listOf(
-                                    Color(0x80060A14),
-                                    Color(0xCC090D18),
-                                    Color(0xF5060912)
-                                )
-                            )
-                        } else {
-                            Brush.verticalGradient(
-                                colors = listOf(
-                                    Color(0x66FFFFFF),
-                                    Color(0xD8F8FAFC),
-                                    Color(0xF8F8FAFC)
-                                )
-                            )
-                        }
-                    )
-            )
-        } else {
-            // Subtle ambient atmospheric background when no photo wallpaper is selected
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        brush = if (palette.isDark) {
-                            Brush.radialGradient(
-                                colors = listOf(
-                                    Color(0xFF131D2E),
-                                    Color(0xFF090D15)
-                                ),
-                                radius = 1400f
-                            )
-                        } else {
-                            Brush.verticalGradient(
-                                colors = listOf(
-                                    Color(0xFFFFFFFF),
-                                    Color(0xFFF1F5F9),
-                                    Color(0xFFE2E8F0)
-                                )
-                            )
-                        }
-                    )
-            )
+            Box(Modifier.fillMaxSize().background(palette.background.copy(alpha = 0.84f)))
         }
         val wide = maxWidth >= 600.dp
-        val horizontalPadding = if (wide) RudySpacing.xxl else 20.dp
+        val horizontalPadding = if (wide) RudySpacing.xxl else RudySpacing.lg
         val verticalPadding = if (wide) RudySpacing.xxl else RudySpacing.lg
 
         Column(
@@ -417,7 +370,7 @@ internal fun RudyHomeContent(
             ) {
                 // Header Bar with Brand Wordmark & Customize Action Button
                 HomeHeaderBar(
-                    hasWallpaper = hasWallpaper,
+                    hasWallpaper = false,
                     onCustomizeClick = { showCustomizeSheet = true }
                 )
 
@@ -426,7 +379,7 @@ internal fun RudyHomeContent(
                 // Search Omnibox Trigger
                 AddressTriggerButton(
                     onClick = actions::focusAddress,
-                    hasWallpaper = hasWallpaper,
+                    hasWallpaper = false,
                     wide = wide
                 )
 
@@ -435,7 +388,7 @@ internal fun RudyHomeContent(
                     Spacer(Modifier.height(RudySpacing.md))
                     HomeActionPillsRow(
                         actions = actions,
-                        hasWallpaper = hasWallpaper,
+                        hasWallpaper = false,
                         wide = wide
                     )
                 }
@@ -447,7 +400,7 @@ internal fun RudyHomeContent(
                     SpeedDialSection(
                         sites = speedDialSites,
                         wide = wide,
-                        hasWallpaper = hasWallpaper,
+                        hasWallpaper = false,
                         onOpenSite = { actions.openWebsite(it.url) },
                         onEditSite = { editingSite = it },
                         onAddClick = { isAddingNewSite = true }
@@ -458,12 +411,12 @@ internal fun RudyHomeContent(
                 // Recent History Section
                 if (homePrefs.showRecentHistory && recentHistory.isNotEmpty()) {
                     HomeLinkSection(
-                        title = "RECENT VISITS",
+                        title = stringResource(R.string.rui_recent_visits),
                         viewAllText = "View history ›",
                         onViewAllClick = { actions.openHistory() },
                         items = recentHistory,
                         onOpen = { actions.openWebsite(it.url) },
-                        hasWallpaper = hasWallpaper,
+                        hasWallpaper = false,
                         icon = { RudyIcons.History(tint = palette.accent, size = 18.dp) }
                     )
                     Spacer(Modifier.height(RudySpacing.xxl))
@@ -472,19 +425,19 @@ internal fun RudyHomeContent(
                 // Saved Bookmarks Section
                 if (homePrefs.showBookmarks && bookmarks.isNotEmpty()) {
                     HomeLinkSection(
-                        title = "SAVED BOOKMARKS",
+                        title = stringResource(R.string.rui_saved_bookmarks),
                         viewAllText = "View bookmarks ›",
                         onViewAllClick = { actions.openBookmarks() },
                         items = bookmarks,
                         onOpen = { actions.openWebsite(it.url) },
-                        hasWallpaper = hasWallpaper,
+                        hasWallpaper = false,
                         icon = { RudyIcons.Star(tint = palette.accent, size = 18.dp) }
                     )
                     Spacer(Modifier.height(RudySpacing.xxl))
                 }
 
                 // Privacy Note Footer
-                HomeFooterNote(hasWallpaper = hasWallpaper)
+                HomeFooterNote(hasWallpaper = false)
                 Spacer(Modifier.height(RudySpacing.xl))
             }
         }
@@ -567,6 +520,7 @@ private fun HomeHeaderBar(
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Row(
+            modifier = Modifier.weight(1f).padding(end = RudySpacing.sm),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(RudySpacing.md)
         ) {
@@ -574,32 +528,23 @@ private fun HomeHeaderBar(
                 modifier = Modifier
                     .size(46.dp)
                     .clip(RoundedCornerShape(13.dp))
-                    .background(
-                        Brush.linearGradient(
-                            colors = listOf(
-                                Color(0xFF38BDF8).copy(alpha = 0.25f),
-                                Color(0xFF2563EB).copy(alpha = 0.25f)
-                            )
-                        )
-                    )
-                    .border(
-                        1.dp,
-                        Color(0xFF38BDF8).copy(alpha = 0.45f),
-                        RoundedCornerShape(13.dp)
-                    ),
+                    .background(palette.omnibox)
+                    .border(RudyDimensions.hairline, palette.outlineSubtle,
+                        RoundedCornerShape(13.dp)),
                 contentAlignment = Alignment.Center
             ) {
                 RudyIcons.RudyMark(size = 34.dp)
             }
 
-            Column {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = "Rudy Browser",
                     style = RudyTypography.titleMedium.copy(
                         fontWeight = FontWeight.Bold,
                         letterSpacing = (-0.3).sp
                     ),
-                    color = if (hasWallpaper) Color.White else palette.foreground
+                    color = palette.foreground,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = formattedDate,
@@ -607,7 +552,8 @@ private fun HomeHeaderBar(
                         fontWeight = FontWeight.Medium,
                         letterSpacing = 0.1.sp
                     ),
-                    color = if (hasWallpaper) Color.White.copy(alpha = 0.75f) else palette.muted
+                    color = palette.muted,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
             }
         }
@@ -621,7 +567,8 @@ private fun HomeHeaderBar(
                 1.dp,
                 if (hasWallpaper) Color.White.copy(alpha = 0.22f) else palette.outlineSubtle
             ),
-            shadowElevation = 2.dp
+            shadowElevation = 0.dp,
+            modifier = Modifier.heightIn(min = RudyDimensions.touchTarget)
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
@@ -633,9 +580,10 @@ private fun HomeHeaderBar(
                     tint = if (hasWallpaper) Color.White else palette.foreground
                 )
                 Text(
-                    text = "Customize",
+                    text = stringResource(R.string.rui_customize),
                     style = RudyTypography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                    color = if (hasWallpaper) Color.White else palette.foreground
+                    color = palette.foreground,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
             }
         }
@@ -653,6 +601,7 @@ private fun AddressTriggerButton(
 ) {
     val palette = RudyTheme.palette
     val interactionSource = remember { MutableInteractionSource() }
+    val addressLabel = stringResource(R.string.rui_address)
 
     Surface(
         onClick = onClick,
@@ -663,12 +612,12 @@ private fun AddressTriggerButton(
             1.dp,
             if (hasWallpaper) Color.White.copy(alpha = 0.24f) else palette.outline.copy(alpha = 0.5f)
         ),
-        shadowElevation = 3.dp,
+        shadowElevation = 0.dp,
         modifier = Modifier
             .fillMaxWidth()
             .height(54.dp)
             .rudyInteractiveFeedback(interactionSource, RoundedCornerShape(26.dp))
-            .semantics { contentDescription = "Search or type web address" }
+            .semantics { contentDescription = addressLabel }
     ) {
         Row(
             modifier = Modifier
@@ -688,7 +637,7 @@ private fun AddressTriggerButton(
             }
 
             Text(
-                text = "Search the web or type URL…",
+                text = stringResource(R.string.rui_home_browse),
                 style = RudyTypography.bodyMedium.copy(
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Normal
@@ -699,30 +648,7 @@ private fun AddressTriggerButton(
                 modifier = Modifier.weight(1f)
             )
 
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(
-                        if (hasWallpaper) Color.White.copy(alpha = 0.18f)
-                        else palette.surfaceElevated
-                    )
-                    .border(
-                        1.dp,
-                        if (hasWallpaper) Color.White.copy(alpha = 0.28f)
-                        else palette.outlineSubtle,
-                        RoundedCornerShape(14.dp)
-                    )
-                    .padding(horizontal = 10.dp, vertical = 4.dp)
-            ) {
-                Text(
-                    text = "↵ Search",
-                    style = RudyTypography.labelMedium.copy(
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 11.sp
-                    ),
-                    color = if (hasWallpaper) Color.White else palette.accent
-                )
-            }
+            RudyIcons.Forward(size = 20.dp, tint = palette.muted)
         }
     }
 }
@@ -745,23 +671,24 @@ private fun HomeActionPillsRow(
             1.dp,
             if (hasWallpaper) Color.White.copy(alpha = 0.18f) else palette.outlineSubtle
         ),
-        shadowElevation = 2.dp,
+        shadowElevation = 0.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .then(if (wide) Modifier else Modifier.horizontalScroll(rememberScrollState()))
                 .padding(horizontal = 6.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceEvenly
         ) {
             ActionSegment(
                 icon = { RudyIcons.Plus(size = 14.dp, tint = palette.accent) },
-                label = "New Tab",
+                label = stringResource(R.string.rui_new_tab),
                 onClick = actions::newTab,
                 hasWallpaper = hasWallpaper,
                 palette = palette,
-                modifier = Modifier.weight(1f)
+                modifier = if (wide) Modifier.weight(1f) else Modifier.widthIn(min = 100.dp)
             )
 
             Box(
@@ -776,11 +703,11 @@ private fun HomeActionPillsRow(
 
             ActionSegment(
                 icon = { RudyIcons.Lock(size = 14.dp, tint = palette.accent) },
-                label = "Private",
+                label = stringResource(R.string.rui_home_private),
                 onClick = actions::newPrivateTab,
                 hasWallpaper = hasWallpaper,
                 palette = palette,
-                modifier = Modifier.weight(1f)
+                modifier = if (wide) Modifier.weight(1f) else Modifier.widthIn(min = 100.dp)
             )
 
             Box(
@@ -795,11 +722,11 @@ private fun HomeActionPillsRow(
 
             ActionSegment(
                 icon = { RudyIcons.Bookmark(size = 14.dp, tint = palette.accent) },
-                label = "Bookmarks",
+                label = stringResource(R.string.rui_bookmarks),
                 onClick = actions::openBookmarks,
                 hasWallpaper = hasWallpaper,
                 palette = palette,
-                modifier = Modifier.weight(1f)
+                modifier = if (wide) Modifier.weight(1f) else Modifier.widthIn(min = 100.dp)
             )
 
             Box(
@@ -814,11 +741,11 @@ private fun HomeActionPillsRow(
 
             ActionSegment(
                 icon = { RudyIcons.History(size = 14.dp, tint = palette.accent) },
-                label = "History",
+                label = stringResource(R.string.rui_home_history),
                 onClick = actions::openHistory,
                 hasWallpaper = hasWallpaper,
                 palette = palette,
-                modifier = Modifier.weight(1f)
+                modifier = if (wide) Modifier.weight(1f) else Modifier.widthIn(min = 100.dp)
             )
         }
     }
@@ -836,13 +763,15 @@ private fun ActionSegment(
     val interactionSource = remember { MutableInteractionSource() }
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(18.dp))
+            .heightIn(min = RudyDimensions.touchTarget)
+            .rudyInteractiveFeedback(interactionSource, RudyCorners.control)
+            .clip(RudyCorners.control)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
                 onClick = onClick
             )
-            .padding(vertical = 8.dp),
+            .padding(horizontal = RudySpacing.xs, vertical = RudySpacing.sm),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -855,7 +784,8 @@ private fun ActionSegment(
                 fontSize = 12.sp
             ),
             color = if (hasWallpaper) Color.White else palette.foreground,
-            maxLines = 1
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
@@ -978,7 +908,7 @@ private fun SpeedDialSection(
                 horizontalArrangement = Arrangement.spacedBy(RudySpacing.xs)
             ) {
                 Text(
-                    text = "FAVORITES",
+                    text = stringResource(R.string.rui_home_favorites),
                     style = RudyTypography.labelMedium.copy(
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 1.sp
@@ -993,7 +923,7 @@ private fun SpeedDialSection(
             }
 
             Text(
-                text = "Hold to edit",
+                text = stringResource(R.string.rui_hold_edit),
                 style = RudyTypography.bodySmall.copy(fontSize = 11.sp),
                 color = if (hasWallpaper) Color.White.copy(alpha = 0.6f) else palette.muted.copy(alpha = 0.7f)
             )
@@ -1053,6 +983,7 @@ private fun QuickSiteSpringboardTile(
     onClick: () -> Unit,
     onLongClick: () -> Unit
 ) {
+    val openSiteLabel = stringResource(R.string.rui_open_site, site.label)
     val brand = remember(site, isDark) { QuickSiteStyles.forSite(site, isDark) }
     val interactionSource = remember { MutableInteractionSource() }
 
@@ -1067,7 +998,7 @@ private fun QuickSiteSpringboardTile(
                 onClick = onClick,
                 onLongClick = onLongClick
             )
-            .semantics { contentDescription = "Open ${site.label}" }
+            .semantics { contentDescription = openSiteLabel }
     ) {
         // 56x56 Squircle App Icon
         Surface(
@@ -1134,6 +1065,7 @@ private fun AddShortcutSpringboardTile(
     palette: RudyPalette,
     onClick: () -> Unit
 ) {
+    val addShortcutLabel = stringResource(R.string.rui_add_shortcut)
     val interactionSource = remember { MutableInteractionSource() }
 
     Column(
@@ -1146,7 +1078,7 @@ private fun AddShortcutSpringboardTile(
                 indication = null,
                 onClick = onClick
             )
-            .semantics { contentDescription = "Add custom shortcut" }
+            .semantics { contentDescription = addShortcutLabel }
     ) {
         Surface(
             modifier = Modifier
@@ -1173,7 +1105,7 @@ private fun AddShortcutSpringboardTile(
         Spacer(Modifier.height(7.dp))
 
         Text(
-            text = "Add",
+            text = stringResource(R.string.rui_home_add),
             style = RudyTypography.labelMedium.copy(
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -1342,7 +1274,7 @@ private fun HomeFooterNote(
         )
         Spacer(Modifier.width(6.dp))
         Text(
-            text = "Privacy first • Zero telemetry • Fast local rendering",
+            text = stringResource(R.string.rui_home_footer),
             style = RudyTypography.bodySmall,
             color = if (hasWallpaper) Color.White.copy(alpha = 0.6f) else palette.muted.copy(alpha = 0.6f)
         )

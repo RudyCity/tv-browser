@@ -26,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -56,6 +57,7 @@ internal fun BrowserHistoryManagerDialog(
         badgeText = "${items.size} visits",
         icon = { RudyIcons.History(tint = palette.accent, size = 20.dp) },
         onDismiss = onDismiss,
+        swipeDismissEnabled = true,
         footer = {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -127,6 +129,12 @@ internal fun BrowserHistoryManagerDialog(
             }
         } else {
             filtered.forEach { item ->
+                GestureActionRow(
+                    itemKey = item.url,
+                    actionLabel = stringResource(R.string.rui_gesture_remove_item),
+                    message = stringResource(R.string.rui_gesture_remove_history_message),
+                    onConfirm = { handler.onRemove(item.url) }
+                ) { requestRemove ->
                 HistoryRowCard(
                     item = item,
                     onClick = {
@@ -137,10 +145,9 @@ internal fun BrowserHistoryManagerDialog(
                         handler.onOpenInNewTab(item.url)
                         onDismiss()
                     },
-                    onRemove = {
-                        handler.onRemove(item.url)
-                    }
+                    onRemove = requestRemove
                 )
+                }
             }
         }
     }

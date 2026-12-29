@@ -97,3 +97,10 @@ Consistent cool-slate neutral ramp in both modes with one deliberate accent (`Ru
   - Uniform 1.8dp - 2.0dp optical stroke weight with `StrokeCap.Round` and `StrokeJoin.Round`.
   - Pixel-perfect scalability, responsive `LocalContentColor` tinting, and zero external runtime dependencies.
   - Icons crafted: `Back` (sleek directional arrow), `Forward`, `Search` (geometric lens), `Lock` (clean padlock with shackle), `More` (horizontal dots), `Clear` (fine cross), `Reload` (sweep arc), `Star` (geometric 5-point star), `Home`, `Bookmark`, `History`, `Tabs`, `Settings` (clean sliders), `Extension`, `Plus`, `Info`.
+
+## v2.3 Adaptive browser chrome (r-ui 4.7.7)
+
+- TV uses actual native controls: calibrated 48/52dp hit areas, geometry-based line icons, high-contrast filled focus and an explicit non-wrapping horizontal sequence. Compact widths keep tabs, pointer and address reachable directly; secondary bookmark/extension actions remain in the existing Menu. Vertical focus and page input remain platform-driven.
+- Touch prioritizes the editable address; Forward stays in Menu below 420dp, wide displays expose Home/Reload, and short landscape uses the tab manager rather than a persistent rail. Tab selection and close are separate 48dp controls. Idle/loading preserve the same progress-line height.
+- Keep the slate palette, single accent, user wallpaper choices and fixed local quick-access destinations. Updated chrome/menu labels use paired EN/ID Android resources. No styling is injected into external pages.
+- Source and native device verification are independent gates; no visual or focus acceptance is claimed until tested on a real renderer.

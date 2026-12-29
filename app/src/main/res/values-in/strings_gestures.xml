@@ -1,0 +1,8 @@
+<resources>
+    <string name="gesture_cancel">Batal</string>
+    <string name="gesture_close_tab">Tutup tab</string>
+    <string name="gesture_close_tab_message">Hanya sesi browser ini yang akan ditutup.</string>
+    <string name="gesture_remove_item">Hapus item</string>
+    <string name="gesture_remove_bookmark_message">Hapus bookmark ini? Situs dan file unduhan tidak akan terpengaruh.</string>
+    <string name="gesture_remove_history_message">Hapus kunjungan ini dari riwayat lokal?</string>
+</resources>

@@ -37,4 +37,37 @@ public final class BrowserLayoutPolicy {
                                        boolean televisionHardware, boolean touchscreen) {
         return tvUiMode || leanback || televisionHardware || !touchscreen;
     }
+
+    /** Stable logical order for the two TV toolbar rows; secondary actions remain in Menu. */
+    public enum Control { BACK, FORWARD, HOME, RELOAD, ADDRESS, GO, BOOKMARK, EXTENSIONS, TABS, POINTER, MENU }
+
+    public static int tvControlSize(int widthDp) {
+        return toolbarMode(widthDp, true) == TV_WIDE ? 52 : 48;
+    }
+
+    public static Control[] tvPrimaryControls(int widthDp) {
+        if (toolbarMode(widthDp, true) == TV_WIDE) {
+            return new Control[] {Control.BACK, Control.FORWARD, Control.HOME, Control.RELOAD,
+                    Control.ADDRESS, Control.GO, Control.BOOKMARK, Control.EXTENSIONS,
+                    Control.TABS, Control.POINTER, Control.MENU};
+        }
+        if (widthDp >= 400) {
+            return new Control[] {Control.BACK, Control.FORWARD, Control.ADDRESS, Control.GO, Control.MENU};
+        }
+        return new Control[] {Control.BACK, Control.ADDRESS, Control.GO, Control.MENU};
+    }
+
+    public static Control[] tvSecondaryControls(int widthDp) {
+        if (toolbarMode(widthDp, true) == TV_WIDE) return new Control[0];
+        if (widthDp >= 400) {
+            return new Control[] {Control.HOME, Control.RELOAD, Control.BOOKMARK,
+                    Control.EXTENSIONS, Control.TABS, Control.POINTER};
+        }
+        // At narrow sizes, Bookmark and Extensions stay available in the existing menu.
+        if (widthDp >= 300) {
+            return new Control[] {Control.FORWARD, Control.HOME, Control.RELOAD, Control.TABS, Control.POINTER};
+        }
+        return new Control[] {Control.FORWARD, Control.HOME, Control.TABS, Control.POINTER};
+    }
+
 }
