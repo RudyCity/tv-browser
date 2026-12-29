@@ -40,7 +40,8 @@ internal fun BrowserSettingsDialog(
         title = "Settings",
         subtitle = "Preferences, engine & data management",
         icon = { RudyIcons.Settings(tint = palette.accent, size = 20.dp) },
-        onDismiss = onDismiss
+        onDismiss = onDismiss,
+        swipeDismissEnabled = true
     ) {
         // Section 1: Appearance & Theme
         SettingsSectionTitle("APPEARANCE & THEME")

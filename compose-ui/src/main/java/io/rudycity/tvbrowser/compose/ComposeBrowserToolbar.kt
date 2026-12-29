@@ -6,6 +6,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -42,10 +45,14 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -151,9 +158,11 @@ class ComposeBrowserToolbar(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                        val isTablet = maxWidth >= 600.dp
+                        val headerLayout = ChromeHeaderLayout.forViewport(
+                            maxWidth.value.toInt(), LocalConfiguration.current.screenHeightDp
+                        )
                         Column(modifier = Modifier.fillMaxWidth()) {
-                            if (isTablet && tabItems.isNotEmpty()) {
+                            if (headerLayout.showTabStrip && tabItems.isNotEmpty()) {
                                 TabletTabStrip(
                                     tabs = tabItems,
                                     onSelect = { actions.selectTab(it) },
@@ -165,6 +174,7 @@ class ComposeBrowserToolbar(
                                 snapshot = snapshot,
                                 actions = actions,
                                 focusSignal = focusSignal,
+                                headerLayout = headerLayout,
                                 onOpenTabs = { actions.tabs() }
                             )
                         }
@@ -464,14 +474,15 @@ class ComposeBrowserToolbar(
 }
 
 /**
- * Flagship Minimalist Header:
- * [Back] [Omnibox (takes 70-75% screen width)] [Tab Counter Badge] [··· More]
+ * The page stays dominant: essential controls remain visible and additional
+ * navigation actions are disclosed in the existing browser menu.
  */
 @Composable
 private fun BrowserMinimalistHeader(
     snapshot: ChromeSnapshot,
     actions: BrowserChrome.Actions,
     focusSignal: Int,
+    headerLayout: ChromeHeaderLayout,
     onOpenTabs: () -> Unit
 ) {
     val palette = RudyTheme.palette
@@ -481,97 +492,103 @@ private fun BrowserMinimalistHeader(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(RudyDimensions.toolbarHeight)
+                .height(56.dp)
                 .padding(horizontal = RudySpacing.sm),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(RudySpacing.xs)
         ) {
-            // Sleek Back Button
-            Box(
-                modifier = Modifier
-                    .size(RudyDimensions.touchTarget)
-                    .clip(RudyCorners.control)
-                    .clickable(enabled = snapshot.canGoBack) { actions.back() }
-                    .semantics { contentDescription = "Navigate back" },
-                contentAlignment = Alignment.Center
-            ) {
-                RudyIcons.Back(
-                    tint = if (snapshot.canGoBack) palette.foreground else palette.muted.copy(alpha = 0.35f),
-                    size = RudyDimensions.iconSize
-                )
+            ChromeIconButton(
+                label = stringResource(R.string.rui_back),
+                enabled = snapshot.canGoBack,
+                onClick = { actions.back() }
+            ) { tint -> RudyIcons.Back(tint = tint, size = 22.dp) }
+
+            if (headerLayout.showForward) {
+                ChromeIconButton(
+                    label = stringResource(R.string.rui_forward),
+                    enabled = snapshot.canGoForward,
+                    onClick = { actions.forward() }
+                ) { tint -> RudyIcons.Forward(tint = tint, size = 22.dp) }
+            }
+            if (headerLayout.showHome) {
+                ChromeIconButton(
+                    label = stringResource(R.string.rui_home),
+                    onClick = { actions.home() }
+                ) { tint -> RudyIcons.Home(tint = tint, size = 22.dp) }
             }
 
-            // Sleek Forward Button
-            Box(
-                modifier = Modifier
-                    .size(RudyDimensions.touchTarget)
-                    .clip(RudyCorners.control)
-                    .clickable(enabled = snapshot.canGoForward) { actions.forward() }
-                    .semantics { contentDescription = "Navigate forward" },
-                contentAlignment = Alignment.Center
-            ) {
-                RudyIcons.Forward(
-                    tint = if (snapshot.canGoForward) palette.foreground else palette.muted.copy(alpha = 0.35f),
-                    size = RudyDimensions.iconSize
-                )
-            }
-
-            // Spacious Omnibox (Taking all available horizontal space)
             Box(modifier = Modifier.weight(1f)) {
                 MinimalistOmnibox(
                     snapshot = snapshot,
                     onNavigate = { actions.navigate(it) },
-                    focusSignal = focusSignal
+                    focusSignal = focusSignal,
+                    compact = headerLayout.compact
                 )
             }
-
-            // Tab Counter Button (26x26 dp squircle)
-            TabCounterButton(
-                count = snapshot.tabCount,
-                onClick = onOpenTabs
-            )
-
-            // More Menu Button (···)
-            Box(
-                modifier = Modifier
-                    .size(RudyDimensions.touchTarget)
-                    .clip(RudyCorners.control)
-                    .clickable { showMenuSheet = true }
-                    .semantics { contentDescription = "Open browser options" },
-                contentAlignment = Alignment.Center
-            ) {
-                RudyIcons.More(tint = palette.foreground, size = RudyDimensions.iconSize)
+            if (headerLayout.showReload) {
+                ChromeIconButton(
+                    label = stringResource(R.string.rui_reload),
+                    onClick = { actions.reload() }
+                ) { tint -> RudyIcons.Reload(tint = tint, size = 22.dp) }
             }
+
+            TabCounterButton(snapshot.tabCount, onOpenTabs)
+            ChromeIconButton(
+                label = stringResource(R.string.rui_more),
+                onClick = { showMenuSheet = true }
+            ) { tint -> RudyIcons.More(tint = tint, size = 22.dp) }
         }
 
-        // Hairline Progress Indicator
+        // Reserve the same height in idle and loading states to avoid viewport jumps.
         if (snapshot.loading) {
             LinearProgressIndicator(
                 progress = { snapshot.progress / 100f },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(RudyDimensions.progressHeight),
+                modifier = Modifier.fillMaxWidth().height(RudyDimensions.progressHeight),
                 color = palette.accent,
-                trackColor = Color.Transparent
+                trackColor = palette.outlineSubtle
             )
         } else {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(RudyDimensions.hairline)
-                    .background(palette.outlineSubtle.copy(alpha = 0.4f))
-            )
+            Box(modifier = Modifier.fillMaxWidth().height(RudyDimensions.progressHeight)
+                .background(palette.outlineSubtle.copy(alpha = 0.5f)))
         }
     }
 
-    // Modern Flagship Control Center Menu Bottom Sheet
     if (showMenuSheet) {
-        BrowserMenuBottomSheet(
-            snapshot = snapshot,
-            actions = actions,
-            onDismiss = { showMenuSheet = false }
-        )
+        BrowserMenuBottomSheet(snapshot, actions, onDismiss = { showMenuSheet = false })
     }
+}
+
+@Composable
+private fun ChromeIconButton(
+    label: String,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+    icon: @Composable (Color) -> Unit
+) {
+    val palette = RudyTheme.palette
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
+    val tint = when {
+        !enabled -> palette.muted.copy(alpha = 0.42f)
+        focused -> palette.onAccent
+        else -> palette.foreground
+    }
+    Box(
+        modifier = Modifier
+            .size(RudyDimensions.touchTarget)
+            .rudyInteractiveFeedback(interaction, RudyCorners.control)
+            .clip(RudyCorners.control)
+            .background(if (focused && enabled) palette.accent else Color.Transparent)
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                enabled = enabled,
+                role = Role.Button,
+                onClick = onClick
+            )
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center
+    ) { icon(tint) }
 }
 
 /**
@@ -583,9 +600,11 @@ private fun BrowserMinimalistHeader(
 private fun MinimalistOmnibox(
     snapshot: ChromeSnapshot,
     onNavigate: (String) -> Unit,
-    focusSignal: Int
+    focusSignal: Int,
+    compact: Boolean
 ) {
     val palette = RudyTheme.palette
+    val addressLabel = stringResource(R.string.rui_address)
     val isBlankPage = isBlankOrHomeUrl(snapshot.url)
 
     // Formatted host for non-focused display (clean domain, never "about:blank")
@@ -648,20 +667,51 @@ private fun MinimalistOmnibox(
         modifier = Modifier
             .fillMaxWidth()
             .height(RudyDimensions.omniboxHeight)
-            .border(RudyDimensions.hairline, borderColor, RudyCorners.omnibox)
+            .border(if (hasFocus) RudyDimensions.focusStroke else RudyDimensions.hairline,
+                borderColor, RudyCorners.omnibox)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = RudySpacing.md),
+                .onFocusChanged { state ->
+                        val wasFocused = hasFocus
+                        hasFocus = state.hasFocus
+                        if (state.hasFocus && !wasFocused) {
+                            val isBlank = isBlankOrHomeUrl(snapshot.url)
+                            if (isBlank) {
+                                // Auto delete: blank URL is cleared immediately
+                                textFieldValue = TextFieldValue(text = "", selection = TextRange.Zero)
+                            } else {
+                                // Auto select-all: URL is fully "di-blok"
+                                val urlToEdit = snapshot.url
+                                textFieldValue = TextFieldValue(
+                                    text = urlToEdit,
+                                    selection = TextRange(0, urlToEdit.length)
+                                )
+                            }
+                        } else if (!state.hasFocus && wasFocused) {
+                            // On blur, revert to host display if not empty
+                            val isBlank = isBlankOrHomeUrl(snapshot.url)
+                            if (isBlank) {
+                                textFieldValue = TextFieldValue("")
+                            } else {
+                                val clean = snapshot.url.removePrefix("https://").removePrefix("http://")
+                                textFieldValue = TextFieldValue(clean.substringBefore('/'))
+                            }
+                        }
+                }
+                .focusGroup()
+                .padding(horizontal = if (compact) RudySpacing.sm else RudySpacing.md),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(RudySpacing.sm)
+            horizontalArrangement = Arrangement.spacedBy(RudySpacing.xs)
         ) {
             // Lock or Search icon
-            if (isSecure && !isBlankPage) {
-                RudyIcons.Lock(size = 16.dp, tint = palette.positive)
-            } else {
-                RudyIcons.Search(size = 16.dp, tint = palette.muted)
+            if (!(compact && hasFocus)) {
+                if (isSecure && !isBlankPage) {
+                    RudyIcons.Lock(size = 18.dp, tint = palette.positive)
+                } else {
+                    RudyIcons.Search(size = 18.dp, tint = palette.muted)
+                }
             }
 
             // Address Input with auto-select and auto-delete
@@ -679,9 +729,9 @@ private fun MinimalistOmnibox(
                 ),
                 keyboardActions = KeyboardActions(
                     onGo = {
+                        val target = textFieldValue.text.trim()
                         focusManager.clearFocus()
                         keyboard?.hide()
-                        val target = textFieldValue.text.trim()
                         if (target.isNotBlank()) {
                             onNavigate(target)
                         }
@@ -694,7 +744,7 @@ private fun MinimalistOmnibox(
                     ) {
                         if (textFieldValue.text.isEmpty()) {
                             Text(
-                                text = "Search or type web address…",
+                                text = addressLabel,
                                 style = RudyTypography.bodyMedium,
                                 color = palette.muted,
                                 maxLines = 1,
@@ -707,88 +757,40 @@ private fun MinimalistOmnibox(
                 modifier = Modifier
                     .weight(1f)
                     .focusRequester(focusRequester)
-                    .onFocusChanged { state ->
-                        val wasFocused = hasFocus
-                        hasFocus = state.isFocused
-                        if (state.isFocused && !wasFocused) {
-                            val isBlank = isBlankOrHomeUrl(snapshot.url)
-                            if (isBlank) {
-                                // Auto delete: blank URL is cleared immediately
-                                textFieldValue = TextFieldValue(text = "", selection = TextRange.Zero)
-                            } else {
-                                // Auto select-all: URL is fully "di-blok"
-                                val urlToEdit = snapshot.url
-                                textFieldValue = TextFieldValue(
-                                    text = urlToEdit,
-                                    selection = TextRange(0, urlToEdit.length)
-                                )
-                            }
-                        } else if (!state.isFocused && wasFocused) {
-                            // On blur, revert to host display if not empty
-                            val isBlank = isBlankOrHomeUrl(snapshot.url)
-                            if (isBlank) {
-                                textFieldValue = TextFieldValue("")
-                            } else {
-                                val clean = snapshot.url.removePrefix("https://").removePrefix("http://")
-                                textFieldValue = TextFieldValue(clean.substringBefore('/'))
-                            }
-                        }
-                    }
+                    .semantics { contentDescription = addressLabel }
             )
 
             // Clear button while focused and has text
             if (hasFocus && textFieldValue.text.isNotEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .size(28.dp)
-                        .clip(RudyCorners.badge)
-                        .clickable {
-                            textFieldValue = TextFieldValue(text = "", selection = TextRange.Zero)
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    RudyIcons.Clear(size = 14.dp, tint = palette.muted)
-                }
+                ChromeIconButton(
+                    label = stringResource(R.string.rui_clear),
+                    onClick = {
+                        textFieldValue = TextFieldValue(text = "", selection = TextRange.Zero)
+                        focusRequester.requestFocus()
+                    }
+                ) { tint -> RudyIcons.Clear(size = 18.dp, tint = tint) }
             }
         }
     }
 }
 
-/**
- * 26x26 dp squircle tab count button.
- */
 @Composable
-private fun TabCounterButton(
-    count: Int,
-    onClick: () -> Unit
-) {
+private fun TabCounterButton(count: Int, onClick: () -> Unit) {
     val palette = RudyTheme.palette
-    val formattedCount = when {
-        count <= 0 -> "1"
-        count > 99 -> ":D"
-        else -> count.toString()
-    }
-
-    Box(
-        modifier = Modifier
-            .size(RudyDimensions.touchTarget),
-        contentAlignment = Alignment.Center
-    ) {
+    val formattedCount = if (count > 99) "99+" else count.toString()
+    ChromeIconButton(
+        label = stringResource(R.string.rui_tabs, count),
+        onClick = onClick
+    ) { tint ->
         Box(
             modifier = Modifier
-                .size(26.dp)
+                .size(28.dp)
                 .clip(RudyCorners.badge)
-                .background(palette.surfaceElevated, RudyCorners.badge)
-                .border(1.6.dp, palette.foreground.copy(alpha = 0.85f), RudyCorners.badge)
-                .clickable(onClick = onClick)
-                .semantics { contentDescription = "Open tab manager, $count open tabs" },
+                .border(RudyDimensions.hairline, tint, RudyCorners.badge),
             contentAlignment = Alignment.Center
         ) {
-            Text(
-                text = formattedCount,
-                style = RudyTypography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                color = palette.foreground
-            )
+            Text(formattedCount, style = RudyTypography.labelMedium,
+                color = tint)
         }
     }
 }
@@ -807,9 +809,10 @@ private fun BrowserMenuBottomSheet(
 
     RudyBottomSheet(
         title = "Rudy Browser",
-        subtitle = snapshot.url.ifEmpty { "Fast, secure and private web browsing" },
+        subtitle = snapshot.url.ifEmpty { stringResource(R.string.rui_menu_sub) },
         icon = { RudyIcons.RudyMark(size = 22.dp) },
-        onDismiss = onDismiss
+        onDismiss = onDismiss,
+        swipeDismissEnabled = true
     ) {
         // Quick 4-Action Pill Bar
         Surface(
@@ -822,12 +825,13 @@ private fun BrowserMenuBottomSheet(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
                     .padding(vertical = RudySpacing.sm, horizontal = RudySpacing.xs),
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 QuickIconAction(
-                    label = "Reload",
+                    label = stringResource(R.string.rui_reload),
                     icon = { RudyIcons.Reload(size = 20.dp, tint = palette.accent) },
                     onClick = {
                         onDismiss()
@@ -835,7 +839,7 @@ private fun BrowserMenuBottomSheet(
                     }
                 )
                 QuickIconAction(
-                    label = if (snapshot.bookmarked) "Saved" else "Bookmark",
+                    label = if (snapshot.bookmarked) stringResource(R.string.rui_saved) else stringResource(R.string.rui_bookmark),
                     icon = {
                         RudyIcons.Star(
                             filled = snapshot.bookmarked,
@@ -849,7 +853,7 @@ private fun BrowserMenuBottomSheet(
                     }
                 )
                 QuickIconAction(
-                    label = "Home",
+                    label = stringResource(R.string.rui_home),
                     icon = { RudyIcons.Home(size = 20.dp, tint = palette.foreground) },
                     onClick = {
                         onDismiss()
@@ -857,7 +861,7 @@ private fun BrowserMenuBottomSheet(
                     }
                 )
                 QuickIconAction(
-                    label = "Forward",
+                    label = stringResource(R.string.rui_forward),
                     icon = {
                         RudyIcons.Forward(
                             size = 20.dp,
@@ -875,7 +879,7 @@ private fun BrowserMenuBottomSheet(
 
         // Section 1: Library & Tabs
         Text(
-            text = "LIBRARY & TABS",
+            text = stringResource(R.string.rui_library_tabs),
             style = RudyTypography.labelMedium,
             color = palette.muted.copy(alpha = 0.85f),
             fontWeight = FontWeight.Bold,
@@ -891,8 +895,8 @@ private fun BrowserMenuBottomSheet(
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 MenuRowItem(
-                    title = "Tabs",
-                    subtitle = "${snapshot.tabCount} open tab${if (snapshot.tabCount > 1) "s" else ""}",
+                    title = stringResource(R.string.rui_tabs_label),
+                    subtitle = stringResource(R.string.rui_tabs_count, snapshot.tabCount),
                     icon = { RudyIcons.Tabs(size = 18.dp, tint = palette.accent) },
                     onClick = {
                         onDismiss()
@@ -901,8 +905,8 @@ private fun BrowserMenuBottomSheet(
                 )
                 MenuDivider()
                 MenuRowItem(
-                    title = "Bookmarks",
-                    subtitle = "Saved websites & favorites",
+                    title = stringResource(R.string.rui_bookmarks),
+                    subtitle = stringResource(R.string.rui_bookmarks_sub),
                     icon = { RudyIcons.Bookmark(size = 18.dp, tint = palette.accent) },
                     onClick = {
                         onDismiss()
@@ -911,8 +915,8 @@ private fun BrowserMenuBottomSheet(
                 )
                 MenuDivider()
                 MenuRowItem(
-                    title = "Browsing History",
-                    subtitle = "Recent pages & web visits",
+                    title = stringResource(R.string.rui_history),
+                    subtitle = stringResource(R.string.rui_history_sub),
                     icon = { RudyIcons.History(size = 18.dp, tint = palette.accent) },
                     onClick = {
                         onDismiss()
@@ -924,7 +928,7 @@ private fun BrowserMenuBottomSheet(
 
         // Section 2: Tools & Add-ons
         Text(
-            text = "TOOLS & EXTENSIONS",
+            text = stringResource(R.string.rui_tools_ext),
             style = RudyTypography.labelMedium,
             color = palette.muted.copy(alpha = 0.85f),
             fontWeight = FontWeight.Bold,
@@ -940,8 +944,8 @@ private fun BrowserMenuBottomSheet(
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 MenuRowItem(
-                    title = "Extensions & Add-ons",
-                    subtitle = "Ad blocker, dark mode, scripts & media",
+                    title = stringResource(R.string.rui_extensions),
+                    subtitle = stringResource(R.string.rui_extensions_sub),
                     icon = { RudyIcons.Extension(size = 18.dp, tint = palette.accent) },
                     onClick = {
                         onDismiss()
@@ -950,8 +954,8 @@ private fun BrowserMenuBottomSheet(
                 )
                 MenuDivider()
                 MenuRowItem(
-                    title = "All Browser Tools",
-                    subtitle = "Zoom, PDF export, video player & engine",
+                    title = stringResource(R.string.rui_tools),
+                    subtitle = stringResource(R.string.rui_tools_sub),
                     icon = { RudyIcons.Tools(size = 18.dp, tint = palette.accent) },
                     onClick = {
                         onDismiss()
@@ -963,7 +967,7 @@ private fun BrowserMenuBottomSheet(
 
         // Section 3: Preferences & System
         Text(
-            text = "SYSTEM",
+            text = stringResource(R.string.rui_system),
             style = RudyTypography.labelMedium,
             color = palette.muted.copy(alpha = 0.85f),
             fontWeight = FontWeight.Bold,
@@ -979,8 +983,8 @@ private fun BrowserMenuBottomSheet(
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 MenuRowItem(
-                    title = "Settings",
-                    subtitle = "Appearance, engines, permissions & privacy",
+                    title = stringResource(R.string.rui_settings),
+                    subtitle = stringResource(R.string.rui_settings_sub),
                     icon = { RudyIcons.Settings(size = 18.dp, tint = palette.accent) },
                     onClick = {
                         onDismiss()
@@ -989,8 +993,8 @@ private fun BrowserMenuBottomSheet(
                 )
                 MenuDivider()
                 MenuRowItem(
-                    title = "About Rudy Browser",
-                    subtitle = "Version, renderer architecture & licenses",
+                    title = stringResource(R.string.rui_about),
+                    subtitle = stringResource(R.string.rui_about_sub),
                     icon = { RudyIcons.Info(size = 18.dp, tint = palette.accent) },
                     onClick = {
                         onDismiss()
@@ -1012,11 +1016,14 @@ private fun QuickIconAction(
     onClick: () -> Unit
 ) {
     val palette = RudyTheme.palette
+    val interaction = remember { MutableInteractionSource() }
 
     Column(
         modifier = Modifier
+            .rudyInteractiveFeedback(interaction, RudyCorners.control)
             .clip(RudyCorners.control)
-            .clickable(enabled = enabled, onClick = onClick)
+            .clickable(interactionSource = interaction, indication = null,
+                enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = RudySpacing.sm, vertical = RudySpacing.xs),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -1046,12 +1053,15 @@ private fun MenuRowItem(
     onClick: () -> Unit
 ) {
     val palette = RudyTheme.palette
+    val interaction = remember { MutableInteractionSource() }
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .rudyInteractiveFeedback(interaction, RudyCorners.tile)
             .clip(RudyCorners.tile)
-            .clickable(onClick = onClick)
+            .clickable(interactionSource = interaction, indication = null,
+                role = Role.Button, onClick = onClick)
             .padding(horizontal = RudySpacing.md, vertical = RudySpacing.md),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
@@ -1092,9 +1102,6 @@ private fun MenuDivider() {
     )
 }
 
-/**
- * Tablet tab strip displayed above the toolbar on wide displays (>= 600dp).
- */
 @Composable
 private fun TabletTabStrip(
     tabs: List<BrowserChrome.TabItem>,
@@ -1103,94 +1110,65 @@ private fun TabletTabStrip(
     onNewTab: () -> Unit
 ) {
     val palette = RudyTheme.palette
-
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(38.dp)
+            .height(52.dp)
             .background(palette.background)
             .horizontalScroll(rememberScrollState())
-            .padding(horizontal = RudySpacing.xs, vertical = 2.dp),
+            .padding(horizontal = RudySpacing.sm),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(RudySpacing.compact)
+        horizontalArrangement = Arrangement.spacedBy(RudySpacing.xs)
     ) {
         tabs.forEachIndexed { index, tab ->
-            TabletTabChip(
-                tab = tab,
-                onClick = { onSelect(index) },
-                onClose = { onClose(index) }
-            )
+            TabletTabChip(tab, onClick = { onSelect(index) }, onClose = { onClose(index) })
         }
-
-        // New Tab (+) button
-        Box(
-            modifier = Modifier
-                .size(32.dp)
-                .clip(RudyCorners.badge)
-                .clickable(onClick = onNewTab)
-                .semantics { contentDescription = "Open new tab" },
-            contentAlignment = Alignment.Center
-        ) {
-            RudyIcons.Plus(size = 16.dp, tint = palette.accent)
+        ChromeIconButton(label = stringResource(R.string.rui_new_tab), onClick = onNewTab) {
+            tint -> RudyIcons.Plus(size = 22.dp, tint = tint)
         }
     }
 }
 
 @Composable
-private fun TabletTabChip(
-    tab: BrowserChrome.TabItem,
-    onClick: () -> Unit,
-    onClose: () -> Unit
-) {
+private fun TabletTabChip(tab: BrowserChrome.TabItem, onClick: () -> Unit, onClose: () -> Unit) {
     val palette = RudyTheme.palette
-    val bg = if (tab.active) palette.toolbar else palette.surfaceElevated.copy(alpha = 0.6f)
-    val border = if (tab.active) palette.accent.copy(alpha = 0.5f) else palette.outlineSubtle.copy(alpha = 0.4f)
+    val title = tab.title.ifEmpty { stringResource(R.string.rui_new_tab) }
+    val selectionLabel = stringResource(R.string.rui_select_tab, title)
+    val closeLabel = stringResource(R.string.rui_close_tab, title)
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
+    val tint = if (focused) palette.onAccent else palette.foreground
+    val border = if (tab.active) palette.accent else palette.outlineSubtle
 
-    Surface(
-        color = bg,
-        shape = RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp, bottomStart = 4.dp, bottomEnd = 4.dp),
+    Row(
         modifier = Modifier
-            .widthIn(min = 120.dp, max = 200.dp)
-            .height(34.dp)
-            .border(
-                RudyDimensions.hairline,
-                border,
-                RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp, bottomStart = 4.dp, bottomEnd = 4.dp)
-            )
-            .clickable(onClick = onClick)
+            .width(196.dp)
+            .height(48.dp)
+            .clip(RudyCorners.control)
+            .background(if (tab.active) palette.omniboxFocused else palette.toolbar)
+            .border(RudyDimensions.hairline, border, RudyCorners.control),
+        verticalAlignment = Alignment.CenterVertically
     ) {
         Row(
             modifier = Modifier
-                .fillMaxWidth()
+                .weight(1f)
+                .height(48.dp)
+                .rudyInteractiveFeedback(interaction, RudyCorners.control)
+                .clip(RudyCorners.control)
+                .background(if (focused) palette.accent else Color.Transparent)
+                .clickable(interactionSource = interaction, indication = null,
+                    role = Role.Tab, onClick = onClick)
+                .semantics { contentDescription = selectionLabel; selected = tab.active }
                 .padding(horizontal = RudySpacing.sm),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.spacedBy(RudySpacing.xs)
         ) {
-            Row(
-                modifier = Modifier.weight(1f).padding(end = RudySpacing.xs),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(RudySpacing.xs)
-            ) {
-                if (tab.privateMode) {
-                    RudyIcons.Lock(size = 12.dp, tint = palette.accent)
-                }
-                Text(
-                    text = tab.title.ifEmpty { "New Tab" },
-                    style = RudyTypography.bodySmall,
-                    color = palette.foreground,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            Box(
-                modifier = Modifier
-                    .size(20.dp)
-                    .clip(RudyCorners.badge)
-                    .clickable(onClick = onClose),
-                contentAlignment = Alignment.Center
-            ) {
-                RudyIcons.Clear(size = 10.dp, tint = palette.muted)
-            }
+            if (tab.privateMode) RudyIcons.Lock(size = 16.dp, tint = tint)
+            Text(title, style = RudyTypography.bodySmall, color = tint,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        ChromeIconButton(label = closeLabel, onClick = onClose) {
+            color -> RudyIcons.Clear(size = 18.dp, tint = color)
         }
     }
 }

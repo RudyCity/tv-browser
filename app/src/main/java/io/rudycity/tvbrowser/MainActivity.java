@@ -2,6 +2,7 @@ package io.rudycity.tvbrowser;
 
 import android.app.Activity;
 import androidx.activity.ComponentActivity;
+import androidx.activity.OnBackPressedCallback;
 import android.app.AlertDialog;
 import android.app.DownloadManager;
 import android.content.Context;
@@ -62,6 +63,7 @@ public final class MainActivity extends ComponentActivity {
     private static final int HIGHLIGHT = RudyDialogUi.HIGHLIGHT;
 
     private FrameLayout root;
+    private LinearLayout browserLayout;
     private LinearLayout primaryRow;
     private LinearLayout secondaryRow;
     private Button backButton;
@@ -94,6 +96,8 @@ public final class MainActivity extends ComponentActivity {
     /** Tab used before the current one; closing the active tab returns there. */
     private BrowserTab previousActiveTab;
     private FrameLayout engineSlot;
+    private BrowserEdgeSwipeView backEdge;
+    private BrowserEdgeSwipeView forwardEdge;
     private String engineReason;
     private EditText address;
     private TextView status;
@@ -106,8 +110,9 @@ public final class MainActivity extends ComponentActivity {
     private int pageProgress;
     private Button bookmarkButton;
     private SharedPreferences prefs;
-    private View fullscreenView;
-    private Runnable fullscreenClose;
+    private final FullscreenSession<View> customFullscreen = new FullscreenSession<>();
+    private FullscreenWindowState fullscreenWindow;
+    private boolean activityPaused;
     private int recoveryAttempts;
     private AlertDialog popupDialog;
     private AlertDialog downloadDialog;
@@ -121,6 +126,8 @@ public final class MainActivity extends ComponentActivity {
 
     @Override public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        getWindow().setCallback(new BrowserWindowCallback(getWindow().getCallback(),
+                this::handleBrowserKey));
         tvDevice = detectTvDevice();
         updateSystemBars();
         prefs = getSharedPreferences(PREFERENCES, MODE_PRIVATE);
@@ -134,21 +141,12 @@ public final class MainActivity extends ComponentActivity {
                 savedInstanceState.containsKey("restorable_tabs")) {
             ArrayList<String> urls =
                     savedInstanceState.getStringArrayList("restorable_tabs");
-            if (urls != null && !urls.isEmpty()) {
-                final int count = Math.min(urls.size(), maxTabs());
-                for (int i = 0; i < count; i++) {
-                    if (i > 0 && !createBrowserTab(prefs.getString(ENGINE, EnginePolicy.AUTO),
-                            null)) break;
-                    if (UrlTools.isWebUrl(urls.get(i))) open(urls.get(i));
-                    else home();
-                }
-                switchBrowserTab(Math.min(
-                        savedInstanceState.getInt("selected_tab", 0), tabs.size() - 1));
-            }
+            restoreTabs(urls, savedInstanceState.getInt("selected_tab", 0));
         } else if (UrlTools.isWebUrl(restored)) open(restored);
         else if (savedInstanceState == null) restorePersistedTabs();
         restoringSession = false;
         persistTabs();
+        if ("preview".equals(BuildConfig.FLAVOR)) installPreviewBack();
     }
 
     @Override protected void onNewIntent(Intent intent) {
@@ -158,55 +156,61 @@ public final class MainActivity extends ComponentActivity {
     }
 
     @Override protected void onSaveInstanceState(Bundle outState) {
-        if (activeTab != null && !activeTab.privateMode &&
-                engine != null && UrlTools.isWebUrl(engine.currentUrl()))
-            outState.putString("current_url", engine.currentUrl());
-        ArrayList<String> urls = new ArrayList<>();
-        int selected = 0;
-        for (BrowserTab tab : tabs) {
-            if (tab.privateMode) continue;
-            if (tab == activeTab) selected = urls.size();
-            String url = tab.browser == null ? null : tab.browser.currentUrl();
-            urls.add(UrlTools.isWebUrl(url) ? url : "");
+        TabRestorePolicy.Snapshot snapshot = restorableTabs();
+        if (activeTab != null && !activeTab.privateMode) {
+            String url = snapshot.urlAtSelection();
+            if (UrlTools.isWebUrl(url)) outState.putString("current_url", url);
         }
-        outState.putStringArrayList("restorable_tabs", urls);
-        outState.putInt("selected_tab", selected);
+        outState.putStringArrayList("restorable_tabs", new ArrayList<>(snapshot.urls()));
+        outState.putInt("selected_tab", snapshot.selected());
         super.onSaveInstanceState(outState);
+    }
+
+    private TabRestorePolicy.Snapshot restorableTabs() {
+        List<TabRestorePolicy.Tab> state = new ArrayList<>();
+        for (BrowserTab tab : tabs) {
+            state.add(new TabRestorePolicy.Tab(tab.privateMode, tab.home,
+                    tab.privateMode ? null : tab.url, tab == activeTab));
+        }
+        return TabRestorePolicy.snapshot(state);
     }
 
     /** Persists only eligible URLs; never form inputs, cookies or engine state. */
     private void persistTabs() {
         if (restoringSession || clearingBrowserData || tabs.isEmpty()) return;
+        TabRestorePolicy.Snapshot snapshot = restorableTabs();
         JSONArray urls = new JSONArray();
-        int selected = 0;
-        for (BrowserTab tab : tabs) {
-            // Private URLs and tab counts must never be written to persistent storage.
-            if (tab.privateMode) continue;
-            if (tab == activeTab) selected = urls.length();
-            String url = tab.browser == null ? null : tab.browser.currentUrl();
-            if (!UrlTools.isWebUrl(url)) url = tab.url;
-            urls.put(UrlTools.isWebUrl(url) ? url : "");
-        }
+        for (String url : snapshot.urls()) urls.put(url);
         prefs.edit().putString(RESTORE_TABS, urls.toString())
-                .putInt(RESTORE_SELECTED, selected).apply();
+                .putInt(RESTORE_SELECTED, snapshot.selected()).apply();
     }
 
     private void restorePersistedTabs() {
         try {
-            JSONArray urls = new JSONArray(prefs.getString(RESTORE_TABS, "[]"));
-            if (urls.length() == 0) return;
-            clearAllTabSessions();
-            int count = Math.min(urls.length(), maxTabs());
-            for (int i = 0; i < count; i++) {
-                String url = urls.optString(i, "");
-                if (!createBrowserTab(prefs.getString(ENGINE, EnginePolicy.AUTO),
-                        UrlTools.isWebUrl(url) ? url : null)) break;
+            JSONArray saved = new JSONArray(prefs.getString(RESTORE_TABS, "[]"));
+            ArrayList<String> urls = new ArrayList<>();
+            for (int i = 0; i < Math.min(saved.length(), maxTabs()); i++) {
+                urls.add(saved.optString(i, ""));
             }
-            if (!tabs.isEmpty()) switchBrowserTab(Math.min(
-                    Math.max(0, prefs.getInt(RESTORE_SELECTED, 0)), tabs.size() - 1));
+            restoreTabs(urls, prefs.getInt(RESTORE_SELECTED, 0));
         } catch (JSONException corrupt) {
             prefs.edit().remove(RESTORE_TABS).remove(RESTORE_SELECTED).apply();
         }
+    }
+
+    private void restoreTabs(List<String> urls, int selected) {
+        if (urls == null || urls.isEmpty()) return;
+        int count = Math.min(urls.size(), maxTabs());
+        for (int i = 0; i < count; i++) {
+            String url = UrlTools.isWebUrl(urls.get(i)) ? urls.get(i) : null;
+            if (i == 0 && activeTab != null) {
+                if (url != null) open(url);
+                else home();
+            } else if (!createBrowserTab(prefs.getString(ENGINE, EnginePolicy.AUTO), url)) {
+                break;
+            }
+        }
+        switchBrowserTab(TabRestorePolicy.selectedIndex(selected, tabs.size()));
     }
 
     @Override public void onConfigurationChanged(Configuration newConfig) {
@@ -214,6 +218,7 @@ public final class MainActivity extends ComponentActivity {
         tvDevice = detectTvDevice();
         updateSystemBars();
         arrangeToolbar();
+        updateEdgeGestures();
         if ("system".equalsIgnoreCase(prefs.getString(APP_THEME_MODE, "system"))) {
             boolean dark = isDarkThemeEffective();
             if (composeChrome != null) composeChrome.setDarkTheme(dark);
@@ -241,7 +246,11 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void updateSystemBars() {
-        if (tvDevice || geckoFullscreen) getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        if (fullscreenWindow != null) {
+            fullscreenWindow.apply();
+            return;
+        }
+        if (tvDevice) getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
         else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
         if (root != null && Build.VERSION.SDK_INT >= 35) root.requestApplyInsets();
     }
@@ -252,7 +261,13 @@ public final class MainActivity extends ComponentActivity {
         if (Build.VERSION.SDK_INT < 35 ||
                 getApplicationInfo().targetSdkVersion < 35 || root == null) return;
         root.setOnApplyWindowInsetsListener((view, insets) -> {
-            if (tvDevice || geckoFullscreen) {
+            if (fullscreenWindow != null) {
+                view.setPadding(0, 0, 0, 0);
+            } else if ("preview".equals(BuildConfig.FLAVOR)) {
+                Insets safe = insets.getInsets(WindowInsets.Type.systemBars()
+                        | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+                view.setPadding(safe.left, safe.top, safe.right, safe.bottom);
+            } else if (tvDevice || geckoFullscreen) {
                 view.setPadding(0, 0, 0, 0);
             } else {
                 Insets bars = insets.getInsets(WindowInsets.Type.systemBars());
@@ -275,72 +290,72 @@ public final class MainActivity extends ComponentActivity {
         return RudyDialogUi.omniboxDrawable(this, tvDevice, selected);
     }
 
-    private Button addButton(LinearLayout toolbar, String text, String description,
-                             View.OnClickListener action) {
-        final Button b = new Button(this);
-        b.setText(text);
-        b.setContentDescription(description);
-        b.setTextSize(tvDevice ? 20 : 23);
-        b.setTextColor(RudyDialogUi.TEXT);
-        b.setAllCaps(false);
-        b.setPadding(0, 0, 0, 0);
-        b.setMinimumWidth(0);
-        b.setMinimumHeight(0);
-        b.setBackgroundDrawable(buttonBackground(false));
-        toolbar.addView(b);
-        b.setOnFocusChangeListener(new View.OnFocusChangeListener() {
-            @Override public void onFocusChange(View v, boolean hasFocus) {
-                b.setBackgroundDrawable(buttonBackground(hasFocus));
-            }
-        });
-        b.setOnClickListener(action);
-        return b;
+    private Button addButton(LinearLayout toolbar, BrowserLayoutPolicy.Control control,
+                             int label, View.OnClickListener action) {
+        BrowserToolbarButton button = new BrowserToolbarButton(this, control, tvDevice);
+        button.setId(View.generateViewId());
+        button.setContentDescription(control == BrowserLayoutPolicy.Control.TABS
+                ? getString(R.string.chrome_tabs, tabs.size()) : getString(label));
+        if (control == BrowserLayoutPolicy.Control.GO) button.setText(getString(R.string.chrome_go));
+        if (control == BrowserLayoutPolicy.Control.TABS) button.setText(String.valueOf(tabs.size()));
+        toolbar.addView(button);
+        button.setOnClickListener(action);
+        return button;
     }
 
     private void setUpUi() {
         root = new FrameLayout(this);
         root.setBackgroundColor(RudyDialogUi.BG);
         LinearLayout layout = new LinearLayout(this);
+        browserLayout = layout;
         layout.setOrientation(LinearLayout.VERTICAL);
         root.addView(layout, new FrameLayout.LayoutParams(-1, -1));
 
         LinearLayout toolbarStack = new LinearLayout(this);
         this.toolbarStack = toolbarStack;
         toolbarStack.setOrientation(LinearLayout.VERTICAL);
+        toolbarStack.setClipChildren(false);
+        toolbarStack.setClipToPadding(false);
         toolbarStack.setBackgroundColor(TOOLBAR_BG);
         toolbarStack.setPadding(dp(tvDevice ? 6 : 8), dp(tvDevice ? 5 : 3),
                 dp(tvDevice ? 6 : 8), dp(tvDevice ? 5 : 3));
         layout.addView(toolbarStack, new LinearLayout.LayoutParams(-1, -2));
         primaryRow = new LinearLayout(this);
         primaryRow.setGravity(Gravity.CENTER_VERTICAL);
+        primaryRow.setClipChildren(false);
+        primaryRow.setClipToPadding(false);
         secondaryRow = new LinearLayout(this);
         secondaryRow.setGravity(Gravity.CENTER_VERTICAL);
+        secondaryRow.setClipChildren(false);
+        secondaryRow.setClipToPadding(false);
         toolbarStack.addView(primaryRow,
                 new LinearLayout.LayoutParams(-1, dp(tvDevice ? 58 : 52)));
         toolbarStack.addView(secondaryRow, new LinearLayout.LayoutParams(-1, dp(58)));
 
-        backButton = addButton(primaryRow, "‹", "Back", new View.OnClickListener() {
+        backButton = addButton(primaryRow, BrowserLayoutPolicy.Control.BACK, R.string.chrome_back, new View.OnClickListener() {
             @Override public void onClick(View v) {
                 if (engine != null && engine.canGoBack()) engine.goBack();
             }
         });
-        forwardButton = addButton(primaryRow, "›", "Forward", new View.OnClickListener() {
+        forwardButton = addButton(primaryRow, BrowserLayoutPolicy.Control.FORWARD, R.string.chrome_forward, new View.OnClickListener() {
             @Override public void onClick(View v) {
                 if (engine != null && engine.canGoForward()) engine.goForward();
             }
         });
-        homeButton = addButton(primaryRow, "⌂", "Home", new View.OnClickListener() {
+        homeButton = addButton(primaryRow, BrowserLayoutPolicy.Control.HOME, R.string.chrome_home, new View.OnClickListener() {
             @Override public void onClick(View v) { home(); }
         });
-        reloadButton = addButton(primaryRow, "↻", "Refresh", new View.OnClickListener() {
+        reloadButton = addButton(primaryRow, BrowserLayoutPolicy.Control.RELOAD, R.string.chrome_reload, new View.OnClickListener() {
             @Override public void onClick(View v) {
                 if (engine != null) engine.reload();
             }
         });
 
         address = new EditText(this);
+        address.setId(View.generateViewId());
+        address.setContentDescription(getString(R.string.chrome_address));
         address.setSingleLine(true);
-        address.setHint("Search or enter address");
+        address.setHint(R.string.chrome_address);
         address.setImeOptions(EditorInfo.IME_ACTION_GO);
         address.setTextSize(tvDevice ? 19 : 16);
         address.setTextColor(RudyDialogUi.TEXT);
@@ -367,27 +382,27 @@ public final class MainActivity extends ComponentActivity {
                 return true;
             }
         });
-        goButton = addButton(primaryRow, "Go", "Navigate to entered address",
+        goButton = addButton(primaryRow, BrowserLayoutPolicy.Control.GO, R.string.chrome_go_desc,
                 new View.OnClickListener() {
             @Override public void onClick(View v) { submitAddress(); }
         });
-        bookmarkButton = addButton(primaryRow, "☆", "Toggle bookmark",
+        bookmarkButton = addButton(primaryRow, BrowserLayoutPolicy.Control.BOOKMARK, R.string.chrome_bookmark,
                 new View.OnClickListener() {
             @Override public void onClick(View v) { toggleBookmark(); }
         });
-        extensionsButton = addButton(primaryRow, "Ext", "Extensions manager",
+        extensionsButton = addButton(primaryRow, BrowserLayoutPolicy.Control.EXTENSIONS, R.string.chrome_extensions,
                 new View.OnClickListener() {
             @Override public void onClick(View v) { showExtensions(); }
         });
-        pointerButton = addButton(primaryRow, "Ptr", "Toggle TV remote pointer mode",
+        pointerButton = addButton(primaryRow, BrowserLayoutPolicy.Control.POINTER, R.string.chrome_pointer,
                 new View.OnClickListener() {
             @Override public void onClick(View v) { toggleCursorMode(); }
         });
-        tabsButton = addButton(primaryRow, "1", "Tabs manager", new View.OnClickListener() {
+        tabsButton = addButton(primaryRow, BrowserLayoutPolicy.Control.TABS, R.string.chrome_tabs, new View.OnClickListener() {
             @Override public void onClick(View v) { showBrowserTabs(); }
         });
         tabsButton.setTextSize(tvDevice ? 15 : 14);
-        menuButton = addButton(primaryRow, "⋮", "Browser menu", new View.OnClickListener() {
+        menuButton = addButton(primaryRow, BrowserLayoutPolicy.Control.MENU, R.string.chrome_menu, new View.OnClickListener() {
             @Override public void onClick(View v) { showMenu(); }
         });
         arrangeToolbar();
@@ -405,7 +420,24 @@ public final class MainActivity extends ComponentActivity {
             loadingProgress.setProgressBackgroundTintList(ColorStateList.valueOf(TOOLBAR_BG));
         }
         layout.addView(loadingProgress, new LinearLayout.LayoutParams(-1, dp(2)));
-        layout.addView(engineSlot, new LinearLayout.LayoutParams(-1, 0, 1));
+        LinearLayout browserPageRow = new LinearLayout(this);
+        browserPageRow.setOrientation(LinearLayout.HORIZONTAL);
+        // A zero-width weighted child must not receive LinearLayout's unbounded
+        // baseline probe: Compose's vertically scrollable home needs a finite height.
+        browserPageRow.setBaselineAligned(false);
+        backEdge = new BrowserEdgeSwipeView(this, true, () -> navigateFromEdge(true));
+        forwardEdge = new BrowserEdgeSwipeView(this, false, () -> navigateFromEdge(false));
+        browserPageRow.addView(backEdge, new LinearLayout.LayoutParams(backEdge.initialWidth(), -1));
+        browserPageRow.addView(engineSlot, new LinearLayout.LayoutParams(0, -1, 1));
+        browserPageRow.addView(forwardEdge, new LinearLayout.LayoutParams(forwardEdge.initialWidth(), -1));
+        layout.addView(browserPageRow, new LinearLayout.LayoutParams(-1, 0, 1));
+        if (Build.VERSION.SDK_INT >= 29) {
+            browserPageRow.setOnApplyWindowInsetsListener((view, insets) -> {
+                if (Build.VERSION.SDK_INT >= 29) updateGestureInsets(insets);
+                return insets;
+            });
+        }
+        updateEdgeGestures();
         attachComposeHome();
 
         status = new TextView(this);
@@ -415,10 +447,9 @@ public final class MainActivity extends ComponentActivity {
         status.setSingleLine(true);
         status.setEllipsize(android.text.TextUtils.TruncateAt.END);
         status.setTextSize(tvDevice ? 15 : 12);
-        status.setText(tvDevice ? "D-pad: select • OK: open • Menu: options"
-                : "Swipe to browse • Menu: options");
+        status.setText(tvDevice ? R.string.chrome_tv_hint : R.string.chrome_touch_hint);
         status.setVisibility(tvDevice ? View.VISIBLE : View.GONE);
-        layout.addView(status, new LinearLayout.LayoutParams(-1, dp(26)));
+        layout.addView(status, new LinearLayout.LayoutParams(-1, dp(32)));
         setContentView(root);
         installSystemInsets();
         syncComposeChrome();
@@ -458,7 +489,9 @@ public final class MainActivity extends ComponentActivity {
                         @Override public void tabs() { showBrowserTabs(); }
                         @Override public void about() { showAboutDialog(); }
                         @Override public void selectTab(int index) { switchBrowserTab(index); }
-                        @Override public void closeTab(int index) { closeBrowserTab(index); }
+                        @Override public void closeTab(int index) {
+                            if (index >= 0 && index < tabs.size()) confirmNativeTabClose(tabs.get(index), null);
+                        }
                         @Override public void newTab() {
                             createBrowserTab(prefs.getString(ENGINE, EnginePolicy.AUTO), null);
                         }
@@ -495,7 +528,7 @@ public final class MainActivity extends ComponentActivity {
     /** Never show the legacy progress strip underneath Compose's own loading line. */
     private void updateJavaProgress() {
         if (loadingProgress == null) return;
-        boolean visible = BrowserPresentationPolicy.showJavaProgress(
+        boolean visible = !geckoFullscreen && BrowserPresentationPolicy.showJavaProgress(
                 composeChrome != null, pageLoading);
         loadingProgress.setVisibility(visible ? View.VISIBLE : View.GONE);
         if (visible) loadingProgress.setProgress(Math.max(1, pageProgress));
@@ -564,7 +597,35 @@ public final class MainActivity extends ComponentActivity {
         }
     }
 
+    @androidx.annotation.RequiresApi(29)
+    private void updateGestureInsets(WindowInsets insets) {
+        Insets system = insets.getSystemGestureInsets();
+        Insets mandatory = insets.getMandatorySystemGestureInsets();
+        backEdge.setSystemGutter(Math.max(system.left, mandatory.left) - root.getPaddingLeft());
+        forwardEdge.setSystemGutter(Math.max(system.right, mandatory.right) - root.getPaddingRight());
+    }
+
+    private boolean edgeNavigationAllowed() {
+        return !tvDevice && !activityPaused && !homeRequested && engine != null
+                && !customFullscreen.active() && !geckoFullscreen;
+    }
+
+    private void updateEdgeGestures() {
+        if (backEdge == null || forwardEdge == null) return;
+        boolean enabled = edgeNavigationAllowed();
+        backEdge.setVisibility(enabled && engine.canGoBack() ? View.VISIBLE : View.GONE);
+        forwardEdge.setVisibility(enabled && engine.canGoForward() ? View.VISIBLE : View.GONE);
+    }
+
+    private void navigateFromEdge(boolean backwards) {
+        if (!edgeNavigationAllowed()) return;
+        if (backwards && engine.canGoBack()) engine.goBack();
+        else if (!backwards && engine.canGoForward()) engine.goForward();
+    }
+
     private void syncComposeChrome() {
+        updateEdgeGestures();
+        updateNativeToolbarState();
         if (composeChrome == null) return;
         String url = engine == null ? null : engine.currentUrl();
         boolean onHome = homeRequested || (activeTab != null && activeTab.home) || "about:blank".equalsIgnoreCase(url);
@@ -584,7 +645,7 @@ public final class MainActivity extends ComponentActivity {
     private void syncTabsToChrome() {
         if (tabsButton != null) {
             tabsButton.setText(String.valueOf(tabs.size()));
-            tabsButton.setContentDescription("Tabs (" + tabs.size() + " open)");
+            tabsButton.setContentDescription(getString(R.string.chrome_tabs, tabs.size()));
         }
         if (composeChrome != null) {
             composeChrome.updateTabs(buildTabItems(), maxTabs());
@@ -615,59 +676,103 @@ public final class MainActivity extends ComponentActivity {
 
         primaryRow.removeAllViews();
         secondaryRow.removeAllViews();
+        primaryRow.getLayoutParams().height = dp(56);
+        secondaryRow.getLayoutParams().height = dp(56);
 
         if (mode == BrowserLayoutPolicy.MOBILE) {
             // Chrome-inspired compact phone: Back, Omnibox, live Tabs counter, Menu.
-            addToolbarButton(primaryRow, backButton, 44);
-            addAddressBar(primaryRow, 46);
-            if (tabsButton != null) addToolbarButton(primaryRow, tabsButton, 44);
-            addToolbarButton(primaryRow, menuButton, 44);
+            addToolbarButton(primaryRow, backButton, 48);
+            addAddressBar(primaryRow, 48);
+            if (tabsButton != null) addToolbarButton(primaryRow, tabsButton, 48);
+            addToolbarButton(primaryRow, menuButton, 48);
         } else if (mode == BrowserLayoutPolicy.TABLET) {
-            addToolbarButton(primaryRow, backButton, 44);
-            addToolbarButton(primaryRow, forwardButton, 44);
-            if (widthDp >= 720) addToolbarButton(primaryRow, homeButton, 44);
-            addAddressBar(primaryRow, 46);
-            addToolbarButton(primaryRow, reloadButton, 44);
-            addToolbarButton(primaryRow, bookmarkButton, 44);
-            if (widthDp >= 840) addToolbarButton(primaryRow, extensionsButton, 44);
-            if (tabsButton != null) addToolbarButton(primaryRow, tabsButton, 44);
-            addToolbarButton(primaryRow, menuButton, 44);
+            addToolbarButton(primaryRow, backButton, 48);
+            addToolbarButton(primaryRow, forwardButton, 48);
+            if (widthDp >= 720) addToolbarButton(primaryRow, homeButton, 48);
+            addAddressBar(primaryRow, 48);
+            addToolbarButton(primaryRow, reloadButton, 48);
+            addToolbarButton(primaryRow, bookmarkButton, 48);
+            if (widthDp >= 840) addToolbarButton(primaryRow, extensionsButton, 48);
+            if (tabsButton != null) addToolbarButton(primaryRow, tabsButton, 48);
+            addToolbarButton(primaryRow, menuButton, 48);
         } else {
-            // TV retains larger focusable targets and an optional second row.
-            boolean compactTv = mode == BrowserLayoutPolicy.TV_COMPACT;
-            int size = compactTv ? 48 : 52;
-            addToolbarButton(primaryRow, backButton, size);
-            addToolbarButton(primaryRow, forwardButton, size);
-            if (!compactTv) {
-                addToolbarButton(primaryRow, homeButton, size);
-                addToolbarButton(primaryRow, reloadButton, size);
+            int controlSize = BrowserLayoutPolicy.tvControlSize(widthDp);
+            primaryRow.getLayoutParams().height = dp(controlSize + 8);
+            secondaryRow.getLayoutParams().height = dp(controlSize + 8);
+            for (BrowserLayoutPolicy.Control control : BrowserLayoutPolicy.tvPrimaryControls(widthDp)) {
+                addTvControl(primaryRow, control, controlSize);
             }
-            addAddressBar(primaryRow, size);
-            addToolbarButton(primaryRow, goButton, size);
-            LinearLayout actions = compactTv ? secondaryRow : primaryRow;
-            if (compactTv) {
-                addToolbarButton(actions, homeButton, size);
-                addToolbarButton(actions, reloadButton, size);
+            for (BrowserLayoutPolicy.Control control : BrowserLayoutPolicy.tvSecondaryControls(widthDp)) {
+                addTvControl(secondaryRow, control, controlSize);
             }
-            addToolbarButton(actions, bookmarkButton, size);
-            addToolbarButton(actions, extensionsButton, size);
-            if (tabsButton != null) addToolbarButton(actions, tabsButton, size);
-            if (!compactTv || widthDp >= 360)
-                addToolbarButton(actions, pointerButton, size);
-            addToolbarButton(actions, menuButton, size);
         }
 
         secondaryRow.setVisibility(BrowserLayoutPolicy.hasSecondRow(mode)
                 ? View.VISIBLE : View.GONE);
         if (status != null) status.setVisibility(BrowserLayoutPolicy.hasStatusFooter(mode)
                 ? View.VISIBLE : View.GONE);
+        primaryRow.requestLayout();
+        secondaryRow.requestLayout();
         if (goButton != null) goButton.setTextSize(16);
-        if (extensionsButton != null) extensionsButton.setTextSize(15);
-        if (pointerButton != null) pointerButton.setTextSize(15);
         if (tabsButton != null) {
             tabsButton.setText(String.valueOf(tabs.size()));
             tabsButton.setTextSize(tvDevice ? 15 : 14);
-            tabsButton.setContentDescription("Tabs (" + tabs.size() + " open)");
+            tabsButton.setContentDescription(getString(R.string.chrome_tabs, tabs.size()));
+        }
+        updateNativeToolbarState();
+    }
+
+    private void addTvControl(LinearLayout row, BrowserLayoutPolicy.Control role, int size) {
+        switch (role) {
+            case ADDRESS: addAddressBar(row, size); break;
+            case BACK: addToolbarButton(row, backButton, size); break;
+            case FORWARD: addToolbarButton(row, forwardButton, size); break;
+            case HOME: addToolbarButton(row, homeButton, size); break;
+            case RELOAD: addToolbarButton(row, reloadButton, size); break;
+            case GO: addToolbarButton(row, goButton, size); break;
+            case BOOKMARK: addToolbarButton(row, bookmarkButton, size); break;
+            case EXTENSIONS: addToolbarButton(row, extensionsButton, size); break;
+            case TABS: addToolbarButton(row, tabsButton, size); break;
+            case POINTER: addToolbarButton(row, pointerButton, size); break;
+            case MENU: addToolbarButton(row, menuButton, size); break;
+        }
+    }
+
+    private void updateNativeToolbarState() {
+        if (backButton == null || forwardButton == null) return;
+        boolean browsing = engine != null && !homeRequested;
+        backButton.setEnabled(browsing && engine.canGoBack());
+        forwardButton.setEnabled(browsing && engine.canGoForward());
+        if (pointerButton != null) {
+            pointerButton.setSelected(cursorMode);
+            pointerButton.setContentDescription(getString(cursorMode
+                    ? R.string.chrome_pointer_active : R.string.chrome_pointer));
+        }
+        if (tvDevice) {
+            wireRemoteRow(primaryRow);
+            wireRemoteRow(secondaryRow);
+        }
+    }
+
+    /** Horizontal actions follow visible, enabled controls; vertical movement remains spatial. */
+    private void wireRemoteRow(LinearLayout row) {
+        if (row == null) return;
+        View previous = null;
+        for (int i = 0; i < row.getChildCount(); i++) {
+            View view = row.getChildAt(i);
+            view.setNextFocusLeftId(View.NO_ID);
+            view.setNextFocusRightId(View.NO_ID);
+            view.setNextFocusForwardId(View.NO_ID);
+        }
+        for (int i = 0; i < row.getChildCount(); i++) {
+            View view = row.getChildAt(i);
+            if (view.getVisibility() != View.VISIBLE || !view.isEnabled() || !view.isFocusable()) continue;
+            if (previous != null) {
+                previous.setNextFocusRightId(view.getId());
+                previous.setNextFocusForwardId(view.getId());
+                view.setNextFocusLeftId(previous.getId());
+            }
+            previous = view;
         }
     }
 
@@ -687,7 +792,7 @@ public final class MainActivity extends ComponentActivity {
             pageLoading = true;
             pageProgress = 5;
             updateJavaProgress();
-            status.setText("Loading…");
+            status.setText(R.string.chrome_loading_simple);
             syncComposeChrome();
         }
         @Override public void onPageFinished(String url, String title) {
@@ -719,15 +824,15 @@ public final class MainActivity extends ComponentActivity {
             pageProgress = 100;
             updateJavaProgress();
             refreshBookmarkButton();
-            status.setText(cursorMode ? "Remote pointer: arrows move, OK clicks, Back exits"
-                    : engine.name() + (tvDevice ? "  •  D-pad: navigate  •  Menu: options" :
-                    "  •  Swipe to browse  •  Menu: options"));
+            status.setText(cursorMode ? getString(R.string.chrome_remote_hint)
+                    : engine.name() + "  •  " + getString(tvDevice
+                    ? R.string.chrome_tv_hint : R.string.chrome_touch_hint));
         }
         @Override public void onProgress(int progress) {
             pageProgress = progress;
             pageLoading = progress < 100;
             if (progress < 100) {
-                if (engine != null) status.setText("Loading " + progress + "%  •  " + engine.name());
+                if (engine != null) status.setText(getString(R.string.chrome_loading, progress, engine.name()));
             }
             updateJavaProgress();
             syncComposeChrome();
@@ -740,11 +845,22 @@ public final class MainActivity extends ComponentActivity {
             toast(message);
         }
         @Override public void onFullscreenRequested(View view, Runnable closeAction) {
-            if (fullscreenView != null) { closeAction.run(); return; }
-            fullscreenView = view;
-            fullscreenClose = closeAction;
-            root.addView(view, new FrameLayout.LayoutParams(-1, -1));
-            view.requestFocus();
+            if (activityPaused || geckoFullscreen || view == null || view.getParent() != null) {
+                if (closeAction != null) closeAction.run();
+                return;
+            }
+            if (!customFullscreen.begin(view, closeAction)) return;
+            try {
+                enterFullscreenWindow();
+                browserLayout.setVisibility(View.INVISIBLE);
+                root.addView(view, new FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT,
+                        Gravity.FILL));
+                view.requestFocus();
+            } catch (RuntimeException attachFailure) {
+                android.util.Log.w("RudyBrowser", "Fullscreen view unavailable", attachFailure);
+                hideFullscreen();
+            }
         }
         @Override public void onFullscreenEnded() { hideFullscreen(); }
         @Override public void onFullscreenChanged(boolean fullscreen) {
@@ -759,6 +875,7 @@ public final class MainActivity extends ComponentActivity {
         @Override public void onEngineCrashed(String reason) {
             final BrowserTab crashedTab = activeTab;
             if (crashedTab == null || crashedTab.browser != engine) return;
+            hideFullscreen();
             if (!BrowserSessionPolicy.canAutoFallback(crashedTab.privateMode, 1)) {
                 // A private Gecko process must NEVER silently reopen in WebView,
                 // where it could disclose the page to shared cookies or history.
@@ -1023,6 +1140,20 @@ public final class MainActivity extends ComponentActivity {
         syncTabsToChrome();
     }
 
+    private void confirmNativeTabClose(BrowserTab target, AlertDialog manager) {
+        RudyDialogUi.showStyled(RudyDialogUi.builder(this)
+                .setTitle(R.string.gesture_close_tab)
+                .setMessage(R.string.gesture_close_tab_message)
+                .setNegativeButton(R.string.gesture_cancel, null)
+                .setPositiveButton(R.string.gesture_close_tab, (ignored, which) -> {
+                    int index = tabs.indexOf(target);
+                    if (index < 0) return;
+                    if (manager != null) manager.dismiss();
+                    closeBrowserTab(index);
+                    if (manager != null) showBrowserTabs();
+                }).create());
+    }
+
     private void confirmCloseAllTabs() {
         Runnable closeAll = () -> {
             clearAllTabSessions();
@@ -1077,11 +1208,15 @@ public final class MainActivity extends ComponentActivity {
     private void showBrowserTabs() {
         if (tabs.isEmpty()) return;
         if (composeChrome != null) {
+            final List<BrowserTab> displayedTabs = new ArrayList<>(tabs);
             List<BrowserChrome.TabItem> items = buildTabItems();
             if (composeChrome.showTabManager(items, maxTabs(), new BrowserChrome.TabSheetHandler() {
                 @Override public void onSelect(int index) { switchBrowserTab(index); }
                 @Override public void onClose(int index) {
-                    closeBrowserTab(index);
+                    if (index < 0 || index >= displayedTabs.size()) return;
+                    int current = tabs.indexOf(displayedTabs.get(index));
+                    if (current < 0) return;
+                    closeBrowserTab(current);
                     showBrowserTabs();
                 }
                 @Override public void onNewTab() {
@@ -1206,11 +1341,9 @@ public final class MainActivity extends ComponentActivity {
             close.setOnFocusChangeListener((v, hasFocus) ->
                     close.setBackgroundDrawable(
                             RudyDialogUi.toolbarButtonDrawable(this, tvDevice, hasFocus)));
-            close.setOnClickListener(v -> {
-                if (visible[0] != null) visible[0].dismiss();
-                closeBrowserTab(tabIndex);
-                showBrowserTabs();
-            });
+            Runnable confirmClose = () -> confirmNativeTabClose(tab, visible[0]);
+            close.setOnClickListener(v -> confirmClose.run());
+            if (!tvDevice) BrowserDialogGestures.revealOnSwipe(select, confirmClose);
             LinearLayout.LayoutParams closeParams = new LinearLayout.LayoutParams(0, -1, 1);
             closeParams.setMargins(dp(2), 0, 0, 0);
             actionsRow.addView(close, closeParams);
@@ -1260,8 +1393,12 @@ public final class MainActivity extends ComponentActivity {
         privateParams.setMargins(dp(4), dp(4), dp(4), dp(4));
         grid.addView(privateTab, privateParams);
 
-        AlertDialog dialog = RudyDialogUi.builder(this)
-                .setTitle("Browser tabs (" + tabs.size() + " / " + maxTabs() + ")")
+        String dialogTitle = "Browser tabs (" + tabs.size() + " / " + maxTabs() + ")";
+        AlertDialog.Builder tabDialogBuilder = RudyDialogUi.builder(this);
+        if (tvDevice) tabDialogBuilder.setTitle(dialogTitle);
+        else tabDialogBuilder.setCustomTitle(BrowserDialogGestures.dismissHeader(this,
+                dialogTitle, () -> { if (visible[0] != null) visible[0].dismiss(); }));
+        AlertDialog dialog = tabDialogBuilder
                 .setView(scroller)
                 .setNegativeButton("Done", null)
                 .setNeutralButton("Close all", (ignored, which) -> confirmCloseAllTabs())
@@ -1342,6 +1479,7 @@ public final class MainActivity extends ComponentActivity {
                 }
             }
         }
+        persistTabs();
         showComposeHome(false);
         engine.loadUrl(url);
         address.setText(url);
@@ -1356,8 +1494,9 @@ public final class MainActivity extends ComponentActivity {
             activeTab.home = true;
             activeTab.url = null;
         }
+        persistTabs();
         address.setText("");
-        bookmarkButton.setText("☆");
+        setBookmarkState(false);
         if (composeHome != null) {
             showComposeHome(true);
             if (engine != null) {
@@ -1368,34 +1507,11 @@ public final class MainActivity extends ComponentActivity {
             }
             return;
         }
-        String html = "<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'>" +
-                "<style>*{box-sizing:border-box}body{font-family:-apple-system,BlinkMacSystemFont,Roboto,Arial,sans-serif;" +
-                "background:#0C131E;color:#F1F5FB;margin:0;padding:clamp(20px,5vw,56px)}" +
-                "main{max-width:880px;margin:0 auto}" +
-                "header{padding-bottom:24px;border-bottom:1px solid #394B63;margin-bottom:24px}" +
-                "h1{font-size:clamp(26px,4.5vw,38px);font-weight:600;letter-spacing:-0.02em;margin:0 0 8px;color:#F1F5FB}" +
-                ".sub{color:#B5C3D4;font-size:15px;line-height:1.5;margin:0;max-width:52ch}" +
-                "h2{font-size:15px;font-weight:600;margin:0 0 12px;color:#F1F5FB}" +
-                "nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0 0 24px}" +
-                "a{display:flex;align-items:center;gap:12px;color:#F1F5FB;text-decoration:none;" +
-                "background:#1B2536;border:1px solid #6E89AA;border-radius:14px;padding:14px;min-height:64px}" +
-                "a:focus,a:focus-visible{outline:3px solid #9DC6FC;outline-offset:2px;background:#244C82;border-color:#9DC6FC}" +
-                ".mark{width:34px;height:34px;border-radius:10px;background:#222E42;border:1px solid #394B63;" +
-                "color:#9DC6FC;font-weight:600;font-size:15px;display:flex;align-items:center;justify-content:center;flex-shrink:0}" +
-                ".meta{min-width:0}.name{display:block;font-size:15px;font-weight:600;color:#F1F5FB}" +
-                ".host{display:block;font-family:monospace;font-size:12px;color:#B5C3D4;margin-top:2px}" +
-                ".hint{color:#B5C3D4;font-size:13px;line-height:1.5;margin:0;max-width:60ch}" +
-                "@media(max-width:600px){nav{grid-template-columns:repeat(2,minmax(0,1fr))}}" +
-                "@media(max-width:340px){nav{grid-template-columns:1fr}}</style></head><body><main>" +
-                "<header><h1>Rudy Browser</h1>" +
-                "<p class='sub'>Focused browsing for phone, tablet, and TV.</p></header>" +
-                "<section aria-label='Quick access'><h2>Quick access</h2><nav>" +
-                "<a href='https://www.google.com/'><span class='mark'>G</span><span class='meta'><span class='name'>Google</span><span class='host'>google.com</span></span></a>" +
-                "<a href='https://www.youtube.com/'><span class='mark'>Y</span><span class='meta'><span class='name'>YouTube</span><span class='host'>youtube.com</span></span></a>" +
-                "<a href='https://www.wikipedia.org/'><span class='mark'>W</span><span class='meta'><span class='name'>Wikipedia</span><span class='host'>wikipedia.org</span></span></a>" +
-                "<a href='https://www.bing.com/'><span class='mark'>B</span><span class='meta'><span class='name'>Bing</span><span class='host'>bing.com</span></span></a></nav></section>" +
-                "<p class='hint'>Use the address bar above to enter a link or search, or open Menu for tabs, bookmarks, and renderer tools.</p>" +
-                "</main></body></html>";
+        String language = getResources().getConfiguration().locale.getLanguage();
+        String html = BrowserHomePage.render(tvDevice, "id".equals(language) || "in".equals(language),
+                getString(R.string.chrome_home_title), getString(R.string.chrome_home_sub),
+                getString(R.string.chrome_quick_access), getString(tvDevice
+                        ? R.string.chrome_home_hint : R.string.chrome_home_hint_touch));
         if (engine != null) engine.loadHomeHtml(html);
         showComposeHome(true);
         if (engine != null && composeHome == null) engine.view().requestFocus();
@@ -1430,8 +1546,16 @@ public final class MainActivity extends ComponentActivity {
 
     private void refreshBookmarkButton() {
         String url = engine == null ? null : engine.currentUrl();
-        bookmarkButton.setText(UrlTools.isWebUrl(url) && isBookmarked(url) ? "★" : "☆");
+        setBookmarkState(UrlTools.isWebUrl(url) && isBookmarked(url));
         syncComposeChrome();
+    }
+
+    private void setBookmarkState(boolean saved) {
+        if (bookmarkButton instanceof BrowserToolbarButton) {
+            ((BrowserToolbarButton) bookmarkButton).showSaved(saved);
+            bookmarkButton.setContentDescription(getString(saved
+                    ? R.string.chrome_bookmark_saved : R.string.chrome_bookmark));
+        }
     }
 
     private void toggleBookmark() {
@@ -1692,21 +1816,14 @@ public final class MainActivity extends ComponentActivity {
             labels.add(label);
             richItems.add(new BrowserChrome.ActionItem(label, host == null ? url : host, false));
         }
-        final String title = remove ? "Remove bookmark"
+        final String title = remove ? getString(R.string.gesture_remove_item)
                 : key.equals(BOOKMARKS) ? "Bookmarks" : "Recently visited";
         final DialogInterface.OnClickListener selection = new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface dialog, int which) {
                         if (which < 0 || which >= entries.size()) return;
                         String selected = entries.get(which).optString("url");
-                        if (remove) {
-                            JSONArray next = new JSONArray();
-                            for (JSONObject item : entries) {
-                                if (!selected.equals(item.optString("url"))) next.put(item);
-                            }
-                            persistList(BOOKMARKS, next);
-                            refreshBookmarkButton();
-                            toast("Bookmark removed");
-                        } else open(selected);
+                        if (remove) confirmNativeSavedRemoval(key, selected, null);
+                        else open(selected);
                     }
                 };
         if (composeChrome != null) {
@@ -1728,10 +1845,36 @@ public final class MainActivity extends ComponentActivity {
                 @Override public void onChoice(int index) { selection.onClick(null, index); }
             });
         } else {
-            RudyDialogUi.showStyled(
-                    RudyDialogUi.builder(this).setTitle(title)
-                            .setItems(options, selection).setNegativeButton("Cancel", null).create());
+            final AlertDialog[] manager = new AlertDialog[1];
+            AlertDialog.Builder builder = RudyDialogUi.builder(this);
+            if (tvDevice) builder.setTitle(title);
+            else builder.setCustomTitle(BrowserDialogGestures.dismissHeader(this, title,
+                    () -> { if (manager[0] != null) manager[0].dismiss(); }));
+            if (!remove) builder.setNeutralButton(R.string.gesture_remove_item,
+                    (ignored, which) -> showSavedList(key, true));
+            manager[0] = builder.setItems(options, selection)
+                    .setNegativeButton(R.string.gesture_cancel, null).create();
+            RudyDialogUi.showStyled(manager[0]);
+            if (!tvDevice && !remove && manager[0].getListView() != null) {
+                BrowserDialogGestures.revealListSwipe(manager[0].getListView(), index -> {
+                    if (index >= 0 && index < entries.size())
+                        confirmNativeSavedRemoval(key, entries.get(index).optString("url"), manager[0]);
+                });
+            }
         }
+    }
+
+    private void confirmNativeSavedRemoval(String key, String url, AlertDialog manager) {
+        boolean bookmark = BOOKMARKS.equals(key);
+        RudyDialogUi.showStyled(RudyDialogUi.builder(this)
+                .setTitle(R.string.gesture_remove_item)
+                .setMessage(bookmark ? R.string.gesture_remove_bookmark_message : R.string.gesture_remove_history_message)
+                .setNegativeButton(R.string.gesture_cancel, null)
+                .setPositiveButton(R.string.gesture_remove_item, (ignored, which) -> {
+                    if (manager != null) manager.dismiss();
+                    if (bookmark) { removeBookmark(url); showBookmarkManager(); }
+                    else { removeHistoryItem(url); showHistoryManager(); }
+                }).create());
     }
 
     private void updateUserAgent() {
@@ -1951,14 +2094,15 @@ public final class MainActivity extends ComponentActivity {
         }
         if (engine == null) return;
         cursorMode = !cursorMode;
+        updateNativeToolbarState();
         cursorOverlay.setVisibility(cursorMode ? View.VISIBLE : View.GONE);
         if (cursorMode) {
             cursorOverlay.post(new Runnable() {
                 @Override public void run() { cursorOverlay.recenter(); }
             });
-            status.setText("Remote pointer: arrows move, OK clicks, Back exits");
+            status.setText(R.string.chrome_remote_hint);
         } else {
-            status.setText(engine.name() + "  •  D-pad: navigate  •  Menu: options");
+            status.setText(engine.name() + "  •  " + getString(R.string.chrome_tv_hint));
         }
         engine.view().requestFocus();
     }
@@ -2032,19 +2176,19 @@ public final class MainActivity extends ComponentActivity {
         final String url = engine == null ? null : engine.currentUrl();
         final boolean bookmarked = UrlTools.isWebUrl(url) && isBookmarked(url);
         final String[] options = {
-                "Reload page",
-                "Home",
-                "Forward",
-                "Tabs (" + tabs.size() + ")",
-                bookmarked ? "Remove bookmark" : "Bookmark this page",
+                getString(R.string.chrome_reload),
+                getString(R.string.chrome_home),
+                getString(R.string.chrome_forward),
+                getString(R.string.chrome_tabs, tabs.size()),
+                getString(bookmarked ? R.string.chrome_bookmark_saved : R.string.chrome_bookmark),
                 (engine instanceof BrowserExtensions ? "Firefox WebExtensions" :
-                        "WebView extensions (" + new ExtensionSettings(prefs).enabledCount() + " enabled)"),
-                "Bookmarks",
-                "Recent history",
-                "Android downloads",
-                "Find in page",
-                "About Rudy Browser",
-                "Settings & browser tools"
+                        getString(R.string.chrome_webview_ext, new ExtensionSettings(prefs).enabledCount())),
+                getString(R.string.chrome_bookmarks),
+                getString(R.string.chrome_history),
+                getString(R.string.chrome_downloads),
+                getString(R.string.chrome_find),
+                getString(R.string.chrome_about),
+                getString(R.string.chrome_settings)
         };
         final DialogInterface.OnClickListener selection = new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface dialog, int which) {
@@ -2072,7 +2216,7 @@ public final class MainActivity extends ComponentActivity {
         } else {
             RudyDialogUi.showStyled(
                     RudyDialogUi.builder(this).setTitle("Rudy Browser")
-                            .setItems(options, selection).setNegativeButton("Close", null).create());
+                            .setItems(options, selection).setNegativeButton(R.string.chrome_close, null).create());
         }
     }
 
@@ -2744,49 +2888,72 @@ public final class MainActivity extends ComponentActivity {
         }
     }
 
+    private void enterFullscreenWindow() {
+        if (fullscreenWindow == null) fullscreenWindow = new FullscreenWindowState(getWindow(), root);
+        fullscreenWindow.apply();
+    }
+
+    private void leaveFullscreenWindow() {
+        FullscreenWindowState old = fullscreenWindow;
+        fullscreenWindow = null;
+        if (old != null) old.restore();
+        updateSystemBars();
+    }
+
     private void setGeckoFullscreen(boolean fullscreen) {
         if (geckoFullscreen == fullscreen) return;
+        if (fullscreen && (activityPaused || customFullscreen.active())) {
+            if (engine != null) engine.exitFullscreen();
+            return;
+        }
         geckoFullscreen = fullscreen;
-        if (toolbarStack != null) toolbarStack.setVisibility(fullscreen ? View.GONE : View.VISIBLE);
+        updateEdgeGestures();
+        if (fullscreen) enterFullscreenWindow();
+        if (toolbarStack != null) toolbarStack.setVisibility(
+                fullscreen || composeChrome != null ? View.GONE : View.VISIBLE);
+        if (composeChrome != null) composeChrome.view().setVisibility(fullscreen ? View.GONE : View.VISIBLE);
         if (status != null) status.setVisibility(fullscreen ? View.GONE
                 : (tvDevice ? View.VISIBLE : View.GONE));
-        if (fullscreen && loadingProgress != null) loadingProgress.setVisibility(View.GONE);
-        updateSystemBars();
-        if (!fullscreen) updateJavaProgress();
+        if (cursorOverlay != null) cursorOverlay.setVisibility(
+                !fullscreen && cursorMode ? View.VISIBLE : View.GONE);
+        updateJavaProgress();
+        if (!fullscreen) leaveFullscreenWindow();
     }
 
     private void hideFullscreen() {
         if (geckoFullscreen) {
-            if (engine != null) engine.exitFullscreen();
+            // Clear our state before calling the engine; its callback may be synchronous.
             setGeckoFullscreen(false);
+            if (engine != null) engine.exitFullscreen();
         }
-        if (fullscreenView == null) return;
-        View old = fullscreenView;
-        Runnable closeAction = fullscreenClose;
-        fullscreenView = null;
-        fullscreenClose = null;
-        root.removeView(old);
-        if (closeAction != null) closeAction.run();
+        FullscreenSession.Entry<View> old = customFullscreen.take();
+        if (old == null) return;
+        root.removeView(old.view);
+        browserLayout.setVisibility(View.VISIBLE);
+        updateEdgeGestures();
+        leaveFullscreenWindow();
         if (engine != null) engine.view().requestFocus();
+        old.finish();
     }
 
     private void toast(String message) {
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
     }
 
-    @Override public boolean dispatchKeyEvent(KeyEvent event) {
+    private boolean handleBrowserKey(KeyEvent event) {
+        if (customFullscreen.active() || geckoFullscreen) return false;
         if (event.getAction() == KeyEvent.ACTION_DOWN && engine != null) {
             int key = event.getKeyCode();
             if (key == KeyEvent.KEYCODE_MENU) { showMenu(); return true; }
             if (key == KeyEvent.KEYCODE_SEARCH) { focusAddress(); return true; }
             // PageUp/PageDown are explicit remote/keyboard navigation commands;
             // never steal arrow keys from web forms, video or the system keyboard.
-            if (tvDevice && fullscreenView == null && !geckoFullscreen &&
+            if (tvDevice && !customFullscreen.active() && !geckoFullscreen &&
                     !cursorMode && engine.view().hasFocus() &&
                     (key == KeyEvent.KEYCODE_PAGE_DOWN || key == KeyEvent.KEYCODE_PAGE_UP)) {
                 if (engine.scrollPage(key == KeyEvent.KEYCODE_PAGE_DOWN)) return true;
             }
-            if (tvDevice && cursorMode && fullscreenView == null && !geckoFullscreen
+            if (tvDevice && cursorMode && !customFullscreen.active() && !geckoFullscreen
                     && engine.view().hasFocus()) {
                 switch (key) {
                     case KeyEvent.KEYCODE_DPAD_LEFT: moveCursor(-1, 0); return true;
@@ -2801,7 +2968,7 @@ public final class MainActivity extends ComponentActivity {
             boolean tvHelperAllowed = engine instanceof WebViewEngine
                     && new ExtensionSettings(prefs).enabledForUrl(
                             ExtensionPolicy.TV_NAVIGATION, engine.currentUrl());
-            if (tvDevice && fullscreenView == null && engine.view().hasFocus() && tvHelperAllowed) {
+            if (tvDevice && !customFullscreen.active() && engine.view().hasFocus() && tvHelperAllowed) {
                 String command = null;
                 switch (key) {
                     case KeyEvent.KEYCODE_DPAD_LEFT: command = "move(-1,0)"; break;
@@ -2817,21 +2984,35 @@ public final class MainActivity extends ComponentActivity {
                 }
             }
         }
-        return super.dispatchKeyEvent(event);
+        return false;
+    }
+
+    private void installPreviewBack() {
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override public void handleOnBackPressed() {
+                if (handleBrowserBack()) return;
+                setEnabled(false);
+                try {
+                    getOnBackPressedDispatcher().onBackPressed();
+                } finally {
+                    setEnabled(true);
+                }
+            }
+        });
+    }
+
+    private boolean handleBrowserBack() {
+        if (customFullscreen.active() || geckoFullscreen) hideFullscreen();
+        else if (cursorMode) toggleCursorMode();
+        else if (!homeRequested) {
+            if (engine != null && engine.canGoBack()) engine.goBack();
+            else home();
+        } else return false;
+        return true;
     }
 
     @Override public void onBackPressed() {
-        if (fullscreenView != null || geckoFullscreen) hideFullscreen();
-        else if (cursorMode) toggleCursorMode();
-        else if (!homeRequested) {
-            if (engine != null && engine.canGoBack()) {
-                engine.goBack();
-            } else {
-                home();
-            }
-        } else {
-            super.onBackPressed();
-        }
+        if (!handleBrowserBack()) super.onBackPressed();
     }
 
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
@@ -2855,11 +3036,16 @@ public final class MainActivity extends ComponentActivity {
     }
 
     @Override protected void onPause() {
+        activityPaused = true;
+        updateEdgeGestures();
+        hideFullscreen();
         if (engine != null) engine.onPause();
         super.onPause();
     }
     @Override protected void onResume() {
         super.onResume();
+        activityPaused = false;
+        updateEdgeGestures();
         if (engine != null) engine.onResume();
     }
     @Override protected void onDestroy() {

@@ -3,6 +3,77 @@
 Semua perubahan penting pada proyek ini dicatat di file ini.
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) dan penomoran mengikuti [Semantic Versioning](https://semver.org/).
 
+## [0.8.18] - 2026-12-29
+
+### Fixed
+- Prevent the horizontal gesture rail container from measuring the weighted browser content with unbounded height during baseline alignment. Compose's scrollable start screen now receives the actual bounded viewport. Gesture routes and fullscreen remain unchanged.
+
+## [0.8.17] - 2026-12-29
+
+### Added
+- Browser-owned inward edge swipe rails navigate Back/Forward without intercepting webpage touch. System gesture gutters remain reserved.
+- Header-only swipe-down on ordinary browser sheets; item swipe reveals Close/Remove and requires explicit confirmation. Existing controls remain accessible. Bookmark drafts require discard confirmation.
+
+## [0.8.16] - 2026-12-29
+
+### Changed
+- Original flat launcher mark, adaptive/round and legacy icons, and matching TV banner.
+
+### Fixed
+- Renderer-requested video fullscreen takes the whole available display, hides browser chrome and system bars, and restores the browser on exit. WebView custom-view and Gecko fullscreen lifecycle are kept distinct; device verification is pending.
+
+## [0.8.15] - 2026-12-29
+
+### Changed
+- Native browser controls: responsive one/two-row TV layout, line icons, clear remote focus, bounded narrow-width actions, localized shell and start page.
+- Compose browser toolbar: space for the address field, 48dp accessible action targets, separate tab select/close targets and a calmer customizable home surface.
+- Android version 0.8.15 / versionCode 27. Package identity, signing policy, engine and browser workflows remain unchanged; build and device interaction verification are pending.
+
+### Fixed
+- Capture the typed address before clearing Compose focus so the previous hostname cannot replace the pending navigation value.
+
+## [0.8.14] - 2026-12-29
+
+### Fixed
+- `MainActivity.java` dan `BrowserWindowCallback.java`: rute perintah remote/keyboard melalui API Window.Callback standar tanpa override AndroidX yang dibatasi; semua input lain tetap diproses callback asli.
+- `BrowserWindowCallbackTest.java`: uji konsumsi tombol, fallback satu kali dan penerusan seluruh callback platform.
+
+### Changed
+- `app/build.gradle` dan `README.md`: versi Android 0.8.14, versionCode 26; identitas paket, SDK, ABI dan kebijakan penandatanganan tetap. Pengujian fisik masih diperlukan.
+
+## [0.8.13] - 2026-12-29
+
+### Fixed
+- `app/src/main/AndroidManifest.xml`: gunakan nama izin standar Android `android.permission.ACCESS_NETWORK_STATE` agar deklarasi status jaringan dikenali. Perbaikan ini bukan bukti bahwa kegagalan instalasi pada perangkat fisik telah teratasi.
+
+### Changed
+- `app/build.gradle` dan `README.md`: versi Android 0.8.13, versionCode 25; identitas paket, kebijakan ABI, min/target SDK dan penandatanganan tetap. Build dan verifikasi instalasi masih menunggu QA.
+
+## [0.8.12] - 2026-12-28
+
+### Changed
+- `app/build.gradle`: Preview memakai target SDK 35 dengan min SDK 21; Legacy tetap target 28 dan Gecko tetap target 36. Versi Android 0.8.12, versionCode 24.
+- `app/src/preview/AndroidManifest.xml` dan `app/src/main/java/io/rudycity/tvbrowser/MainActivity.java`: gunakan AndroidX back dispatch untuk Preview dan deklarasikan visibilitas hanya untuk paket companion Chromium opsional.
+- `.github/workflows/android-apk.yml`: pastikan target SDK Legacy dan Preview sesuai kontrak APK, selain pemeriksaan versi dan tanda tangan.
+- `README.md`: jelaskan batas dukungan dan instalasi Preview tanpa menonaktifkan Play Protect.
+
+### Fixed
+- `app/src/main/java/io/rudycity/tvbrowser/MainActivity.java`: pada Android 15, lindungi kontrol Preview dari system bars, cutout dan keyboard tanpa mengubah desain atau target varian Legacy.
+- `app/src/androidTestPreview/java/io/rudycity/tvbrowser/ModernPreviewCompatibilitySmokeTest.java`: uji target SDK Preview dan penerapan inset Android 15 pada root aktual.
+
+## [0.8.11] - 2026-12-28
+
+### Fixed
+- `app/src/main/java/io/rudycity/tvbrowser/MainActivity.java` dan `TabRestorePolicy.java`: simpan tujuan navigasi dan tab Home dengan aturan sama pada penyimpanan sesi dan instance state. Pemulihan memakai tab awal yang sudah tersedia, sehingga kegagalan membuka tab tambahan tidak menutup tab awal.
+
+### Changed
+- `app/src/test/java/io/rudycity/tvbrowser/TabRestorePolicyTest.java`: uji penyimpanan Home, tujuan navigasi, pilihan tab, dan batas pilihan setelah pemulihan.
+- `app/build.gradle`: versi Android 0.8.11, versionCode 23.
+- `.github/workflows/android-apk.yml`, `android-gecko.yml`, `signed-gecko-candidate.yml`, `scripts/android-version.py` dan `scripts/tests/test_android_version.py`: validasi versi APK dari konfigurasi checkout, sehingga pemeriksaan tetap ketat saat versi Android berubah.
+- `README.md`: jelaskan pemulihan sesi dan kemampuan tab yang sudah tersedia.
+
+## Local desktop and tab history (retained during consolidation)
+
 ## [0.8.13] - 2026-11-30
 
 ### Added

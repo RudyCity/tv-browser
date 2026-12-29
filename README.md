@@ -1,10 +1,16 @@
 # Rudy Browser — Android phone, tablet and TV browser
 
-## Development 0.8.5 Beta: Edge-to-edge UI, Rudy Design System v2 & Flagship Modals
+## Development 0.8.18 Beta: browser touch gestures and TV remote navigation
 
 [Rudy Browser 0.8.5 Beta](https://github.com/RudyCity/tv-browser) incorporates the overhauled Rudy Design System v2, modern edge-to-edge system bar insets (`.navigationBarsPadding()`), dynamic segmented Tab Manager, Unsplash-powered custom Home atmosphere with Speed Dial, and modernized dialogs.
 
-VersionName 0.8.13 / versionCode 25; no native Chromium AAR is bundled. Every change is recorded in [CHANGELOG.md](CHANGELOG.md).
+VersionName 0.8.18 / versionCode 30; no native Chromium AAR is bundled. Every change is recorded in [CHANGELOG.md](CHANGELOG.md).
+
+The redesigned chrome prioritizes webpage space, uses responsive TV controls with visible focus, and keeps tab selection and closing distinct. Compact layouts disclose secondary actions through the existing menu; the updated shell and menu copy support English and Indonesian. The existing customized home choices remain stored locally. Native build and physical input verification are pending.
+
+Browser remote and keyboard shortcuts now use the public Android window callback, preserving normal dispatch for unhandled keys and the original window callbacks. Device input verification remains necessary.
+
+The shared Android manifest now declares the standard `android.permission.ACCESS_NETWORK_STATE` permission. The Preview package, ABI policy, SDK support, and signing policy are unchanged. This correction is not a confirmed fix for the previously reported physical-device installer failure; build and installation verification are still pending.
 
 ## Download / GitHub Pre-release (18 November 2026)
 
@@ -41,6 +47,19 @@ Until a genuine Chromium AAR is built, the native Chromium output is a **separat
 Android 10+ companion APK. Android 4.4–9 remains on System WebView. No automatic
 native-to-WebView process recovery or Chrome Web Store support exists inside the
 legacy APK.
+
+## Android target SDK compatibility
+
+The Compose Preview targets Android 15 (API 35) while retaining Android 5.0+
+(API 21+) device support. On Android 15, its existing browser controls stay
+inside the visible system bars, display cutout and keyboard insets. AndroidX
+back dispatch preserves browser navigation and full-screen exit. The optional
+native Chromium companion remains visible only through its known package name.
+
+Legacy retains target API 28 for older TV firmware; Gecko retains its separate
+target API 36. These are debug preview builds. A newer target SDK is not a
+guarantee of installation, Play Protect approval, Play Store policy compliance
+or production signing. Do not disable Play Protect to install a blocked APK.
 
 ## Network security: modern Preview versus old TVs
 
@@ -183,8 +202,10 @@ need separate fixes. Do not disable Play Protect or Android security checks.
 - Conditional renderer selection: Auto / Embedded Chromium (when genuinely present) /
   System WebView. **A Chrome browser APK is not an embeddable Chromium AAR.**
 - Conservative popup confirmation displays source, destination host and full URL.
-  User-initiated popups open in the current page after approval, not as real browser tabs;
-  multi-tab management is not yet implemented.
+  Approved web popups can open a real tab within the device tab limit.
+- Android restores normal tab addresses and the selected tab across process restarts.
+  Home remains Home, and a requested address is saved before its page finishes loading.
+  Private tabs are excluded; form contents and renderer back/forward stacks are not restored.
 
 ## Build and tests
 

@@ -104,13 +104,15 @@ jobs:
       - name: Validate signed APK manifest and certificate
         run: |
           set -euo pipefail
+          version_info=$(python3 scripts/android-version.py)
+          read -r version_code version_name <<< "$version_info"
           APK=app/build/outputs/apk/gecko/release/app-gecko-release.apk
           test -s "$APK"
           aapt="$ANDROID_HOME/build-tools/36.0.0/aapt"
           signer="$ANDROID_HOME/build-tools/36.0.0/apksigner"
           "$signer" verify --verbose --print-certs "$APK"
           "$aapt" dump badging "$APK" | grep -F "package: name='io.rudycity.tvbrowser.gecko159' "
-          "$aapt" dump badging "$APK" | grep -F "versionCode='12' versionName='0.8.0-gecko'"
+          "$aapt" dump badging "$APK" | grep -F "versionCode='$version_code' versionName='$version_name-gecko'"
           "$aapt" dump badging "$APK" | grep -F "targetSdkVersion:'36'"
           sha256sum "$APK" > app/build/outputs/apk/gecko/release/SHA256SUMS.txt
       - name: Upload signed candidate for operator acceptance (not published)

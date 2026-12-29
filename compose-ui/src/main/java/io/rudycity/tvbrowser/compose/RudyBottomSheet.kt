@@ -51,6 +51,7 @@ internal fun RudyBottomSheet(
     icon: (@Composable () -> Unit)? = null,
     badgeText: String? = null,
     onDismiss: () -> Unit,
+    swipeDismissEnabled: Boolean = false,
     footer: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
@@ -101,13 +102,15 @@ internal fun RudyBottomSheet(
                 ) {
                     // Top drag handle indicator
                     Box(
-                        modifier = Modifier
-                            .align(Alignment.CenterHorizontally)
-                            .width(38.dp)
-                            .height(4.5.dp)
+                        modifier = Modifier.fillMaxWidth()
+                            .height(if (swipeDismissEnabled) 48.dp else 5.dp)
+                            .dismissOnHeaderSwipe(swipeDismissEnabled, onDismiss),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(Modifier.width(38.dp).height(4.5.dp)
                             .clip(RoundedCornerShape(2.5.dp))
-                            .background(palette.muted.copy(alpha = 0.35f))
-                    )
+                            .background(palette.muted.copy(alpha = 0.55f)))
+                    }
 
                     Spacer(modifier = Modifier.height(RudySpacing.md))
 
@@ -189,7 +192,7 @@ internal fun RudyBottomSheet(
                         // Circular Close Button (✕)
                         Box(
                             modifier = Modifier
-                                .size(34.dp)
+                                .size(48.dp)
                                 .clip(CircleShape)
                                 .background(palette.surfaceElevated)
                                 .border(

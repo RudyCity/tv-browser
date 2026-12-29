@@ -1,0 +1,8 @@
+<resources>
+    <string name="gesture_cancel">Cancel</string>
+    <string name="gesture_close_tab">Close tab</string>
+    <string name="gesture_close_tab_message">This closes only this browser session.</string>
+    <string name="gesture_remove_item">Remove item</string>
+    <string name="gesture_remove_bookmark_message">Remove this saved bookmark? The website and downloaded files will not be affected.</string>
+    <string name="gesture_remove_history_message">Remove this visit from local browsing history?</string>
+</resources>

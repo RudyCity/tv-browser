@@ -1,0 +1,36 @@
+<resources>
+    <string name="app_name">Rudy Browser</string>
+    <string name="app_name_preview">Rudy Browser</string>
+    <string name="chrome_back">Kembali</string>
+    <string name="chrome_forward">Maju</string>
+    <string name="chrome_home">Beranda</string>
+    <string name="chrome_reload">Muat ulang</string>
+    <string name="chrome_address">Cari atau masukkan alamat</string>
+    <string name="chrome_go">Buka</string>
+    <string name="chrome_go_desc">Buka alamat yang dimasukkan</string>
+    <string name="chrome_bookmark">Simpan halaman</string>
+    <string name="chrome_bookmark_saved">Hapus penanda</string>
+    <string name="chrome_extensions">Ekstensi</string>
+    <string name="chrome_pointer">Penunjuk remote</string>
+    <string name="chrome_pointer_active">Penunjuk remote aktif</string>
+    <string name="chrome_tabs">Tab (%1$d terbuka)</string>
+    <string name="chrome_menu">Menu browser</string>
+    <string name="chrome_tv_hint">D-pad: pindah • OK: pilih • Menu: opsi</string>
+    <string name="chrome_touch_hint">Geser untuk menjelajah • Menu: opsi</string>
+    <string name="chrome_remote_hint">Penunjuk remote: panah memindah, OK memilih, Kembali keluar</string>
+    <string name="chrome_loading">Memuat %1$d%% • %2$s</string>
+    <string name="chrome_loading_simple">Memuat…</string>
+    <string name="chrome_quick_access">Akses cepat</string>
+    <string name="chrome_home_title">Mulai menjelajah</string>
+    <string name="chrome_home_sub">Pilih situs atau masukkan alamat pada bilah atas.</string>
+    <string name="chrome_home_hint">Gunakan D-pad untuk berpindah, OK untuk memilih, atau Menu untuk aksi lainnya.</string>
+    <string name="chrome_home_hint_touch">Buka situs, masukkan tautan, atau gunakan Menu untuk tab dan halaman tersimpan.</string>
+    <string name="chrome_bookmarks">Penanda</string>
+    <string name="chrome_history">Riwayat</string>
+    <string name="chrome_downloads">Unduhan Android</string>
+    <string name="chrome_find">Cari pada halaman</string>
+    <string name="chrome_about">Tentang Rudy Browser</string>
+    <string name="chrome_settings">Pengaturan dan alat browser</string>
+    <string name="chrome_close">Tutup</string>
+    <string name="chrome_webview_ext">Ekstensi WebView (%1$d aktif)</string>
+</resources>

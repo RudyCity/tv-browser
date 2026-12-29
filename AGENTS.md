@@ -71,3 +71,8 @@ Gunakan referensi berikut sebagai standar rujukan utama untuk pekerjaan UI/UX, f
 - [supahero.io](https://supahero.io): Referensi layout hero section dan value-prop visual framing.
 - [mobbin.com](https://mobbin.com): Referensi real app flows, UX journeys, onboarding, dan state transitions.
 - Panduan lengkap: skill `curated-design-references` (`C:\Users\USER\.gemini\config\skills\curated-design-references\SKILL.md`).
+
+## Gesture ownership (0.8.17)
+- Use browser-owned edge rails, never an overlay or event interceptor on the renderer. Respect system/mandatory gesture insets, one pointer and directional threshold; no exclusion rectangles. Preserve explicit accessible controls and TV D-pad.
+- Header-only downward dismissal is opt-in for ordinary sheets; preserve drafts and exclude permission/security/payment prompts. Row swipe only reveals an app-owned action; require explicit confirm before closing/deleting. Never auto-delete system downloads.
+- Test cancel, short/diagonal/reversed drag, duplicate completion, fullscreen, scrolling and accessibility independently. Native build and physical input acceptance are separate.

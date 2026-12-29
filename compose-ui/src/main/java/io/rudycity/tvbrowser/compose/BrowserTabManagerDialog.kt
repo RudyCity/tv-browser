@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
@@ -91,6 +92,7 @@ internal fun BrowserTabManagerDialog(
         badgeText = "${items.size} / $maxTabs",
         icon = { RudyIcons.Tabs(tint = palette.accent, size = 20.dp) },
         onDismiss = onDismiss,
+        swipeDismissEnabled = true,
         footer = {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -198,6 +200,12 @@ internal fun BrowserTabManagerDialog(
             ) {
                 filteredTabs.forEach { tab ->
                     val originalIndex = items.indexOf(tab)
+                    GestureActionRow(
+                        itemKey = tab,
+                        actionLabel = stringResource(R.string.rui_gesture_close_tab),
+                        message = stringResource(R.string.rui_gesture_close_tab_message),
+                        onConfirm = { if (originalIndex >= 0) handler.onClose(originalIndex) }
+                    ) { requestClose ->
                     TabCard(
                         tab = tab,
                         onClick = {
@@ -206,17 +214,14 @@ internal fun BrowserTabManagerDialog(
                             }
                             onDismiss()
                         },
-                        onClose = {
-                            if (originalIndex >= 0) {
-                                handler.onClose(originalIndex)
-                            }
-                        },
+                        onClose = requestClose,
                         onDuplicate = {
                             if (originalIndex >= 0) {
                                 handler.onDuplicate(originalIndex)
                             }
                         }
                     )
+                    }
                 }
             }
         }

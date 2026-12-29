@@ -55,4 +55,33 @@ public final class BrowserLayoutPolicyTest {
         assertTrue(BrowserLayoutPolicy.isCompact(839));
         assertFalse(BrowserLayoutPolicy.isCompact(840));
     }
+
+    @Test public void tvRowsFitAndAllCriticalActionsRemainReachable() {
+        for (int width : new int[] {240, 299, 300, 320, 360, 399, 400, 600, 839, 840, 1280}) {
+            java.util.Set<BrowserLayoutPolicy.Control> visible = new java.util.HashSet<>();
+            BrowserLayoutPolicy.Control[] primary = BrowserLayoutPolicy.tvPrimaryControls(width);
+            BrowserLayoutPolicy.Control[] secondary = BrowserLayoutPolicy.tvSecondaryControls(width);
+            int target = BrowserLayoutPolicy.tvControlSize(width);
+            for (BrowserLayoutPolicy.Control role : primary) assertTrue("duplicate " + role, visible.add(role));
+            for (BrowserLayoutPolicy.Control role : secondary) assertTrue("duplicate " + role, visible.add(role));
+            assertTrue(target >= 48);
+            // 4dp per fixed control, 12dp toolbar edge margins, weighted address in first row.
+            assertTrue("address width " + width, width - 12 - (primary.length - 1) * (target + 4) >= 64);
+            assertTrue("secondary overflow " + width, secondary.length * (target + 4) + 12 <= width);
+            for (BrowserLayoutPolicy.Control critical : new BrowserLayoutPolicy.Control[]{
+                    BrowserLayoutPolicy.Control.BACK, BrowserLayoutPolicy.Control.FORWARD,
+                    BrowserLayoutPolicy.Control.ADDRESS, BrowserLayoutPolicy.Control.GO,
+                    BrowserLayoutPolicy.Control.TABS, BrowserLayoutPolicy.Control.MENU,
+                    BrowserLayoutPolicy.Control.POINTER, BrowserLayoutPolicy.Control.HOME}) {
+                assertTrue("missing " + critical, visible.contains(critical));
+            }
+            if (width >= 400) {
+                assertTrue(visible.contains(BrowserLayoutPolicy.Control.RELOAD));
+                assertTrue(visible.contains(BrowserLayoutPolicy.Control.BOOKMARK));
+                assertTrue(visible.contains(BrowserLayoutPolicy.Control.EXTENSIONS));
+            }
+            assertEquals(width < 840, secondary.length > 0);
+        }
+    }
+
 }

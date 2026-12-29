@@ -1,0 +1,34 @@
+<resources>
+    <string name="chrome_back">Navigate back</string>
+    <string name="chrome_forward">Navigate forward</string>
+    <string name="chrome_home">Home</string>
+    <string name="chrome_reload">Reload page</string>
+    <string name="chrome_address">Search or enter address</string>
+    <string name="chrome_go">Go</string>
+    <string name="chrome_go_desc">Navigate to entered address</string>
+    <string name="chrome_bookmark">Bookmark this page</string>
+    <string name="chrome_bookmark_saved">Remove bookmark</string>
+    <string name="chrome_extensions">Extensions</string>
+    <string name="chrome_pointer">Remote pointer</string>
+    <string name="chrome_pointer_active">Remote pointer active</string>
+    <string name="chrome_tabs">Tabs (%1$d open)</string>
+    <string name="chrome_menu">Browser menu</string>
+    <string name="chrome_tv_hint">D-pad: move • OK: select • Menu: options</string>
+    <string name="chrome_touch_hint">Swipe to browse • Menu: options</string>
+    <string name="chrome_remote_hint">Remote pointer: arrows move, OK clicks, Back exits</string>
+    <string name="chrome_loading">Loading %1$d%% • %2$s</string>
+    <string name="chrome_loading_simple">Loading…</string>
+    <string name="chrome_quick_access">Quick access</string>
+    <string name="chrome_home_title">Start browsing</string>
+    <string name="chrome_home_sub">Choose a website or enter an address in the toolbar.</string>
+    <string name="chrome_home_hint">Use D-pad to move, OK to select, or Menu for more browser actions.</string>
+    <string name="chrome_home_hint_touch">Open a site, enter a link or use Menu to browse tabs and saved pages.</string>
+    <string name="chrome_bookmarks">Bookmarks</string>
+    <string name="chrome_history">Recent history</string>
+    <string name="chrome_downloads">Android downloads</string>
+    <string name="chrome_find">Find in page</string>
+    <string name="chrome_about">About Rudy Browser</string>
+    <string name="chrome_settings">Settings &amp; browser tools</string>
+    <string name="chrome_close">Close</string>
+    <string name="chrome_webview_ext">WebView extensions (%1$d enabled)</string>
+</resources>

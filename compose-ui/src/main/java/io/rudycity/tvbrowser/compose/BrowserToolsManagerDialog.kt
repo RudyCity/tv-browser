@@ -41,7 +41,8 @@ internal fun BrowserToolsManagerDialog(
         title = "Browser Tools",
         subtitle = if (state.currentHost.isNotBlank()) "Page controls for ${state.currentHost}" else "Page view, media & engine controls",
         icon = { RudyIcons.Tools(tint = palette.accent, size = 20.dp) },
-        onDismiss = onDismiss
+        onDismiss = onDismiss,
+        swipeDismissEnabled = true
     ) {
         // Section 1: Page Control Center
         SectionTitle("PAGE & VIEWPORT")

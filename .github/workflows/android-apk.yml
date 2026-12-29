@@ -33,6 +33,8 @@ jobs:
       - name: Verify APK signatures and distinct application IDs
         run: |
           set -euo pipefail
+          version_info=$(python3 scripts/android-version.py)
+          read -r version_code version_name <<< "$version_info"
           AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
           APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
           LEGACY="app/build/outputs/apk/legacy/debug/app-legacy-debug.apk"
@@ -42,8 +44,10 @@ jobs:
           "$AAPT" dump badging "$LEGACY" | grep -F "package: name='io.rudycity.tvbrowser' "
           "$AAPT" dump badging "$PREVIEW" | grep -F "package: name='io.rudycity.tvbrowser.previewcompose071' "
           "$AAPT" dump badging "$PREVIEW" | grep -F "application-label:'Rudy Browser'"
-          "$AAPT" dump badging "$LEGACY" | grep -F "versionCode='12' versionName='0.8.0'"
-          "$AAPT" dump badging "$PREVIEW" | grep -F "versionCode='12' versionName='0.8.0-preview'"
+          "$AAPT" dump badging "$LEGACY" | grep -F "versionCode='$version_code' versionName='$version_name'"
+          "$AAPT" dump badging "$PREVIEW" | grep -F "versionCode='$version_code' versionName='$version_name-preview'"
+          "$AAPT" dump badging "$LEGACY" | grep -Fx "targetSdkVersion:'28'"
+          "$AAPT" dump badging "$PREVIEW" | grep -Fx "targetSdkVersion:'35'"
           # Legacy Android TV intentionally allows HTTP; modern Preview must forbid it.
           "$AAPT" dump xmltree "$LEGACY" AndroidManifest.xml | grep -E 'usesCleartextTraffic.*0xffffffff'
           "$AAPT" dump xmltree "$PREVIEW" AndroidManifest.xml | grep -E 'usesCleartextTraffic.*0x0([^a-fA-F0-9]|$)'
