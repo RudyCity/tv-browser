@@ -8,6 +8,12 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) dan pe
 ### Changed
 - Native Chromium build tooling: a read-only aggregate host preflight now reports physical-resource uncertainty under WSL; the unreviewed pinned third-party recipe stops before downloads or upstream execution. Existing Android WebView/Gecko APKs and version 0.8.25 remain unchanged.
 
+## [0.8.28] - 2026-12-30
+
+### Fixed
+- GeckoEngine.java reports selected, paused, and destroyed sessions to the official WebExtensionController.setTabActive API in addition to renderer activation. The pinned GeckoView 159 tracks extension active tabs through GeckoView:WebExtension:SetTabActive, not GeckoView:SetActive. This restores genuine extension action callbacks without changing signature checks, permissions, private browsing restrictions, or origin guards.
+- QA: the previous focus-only experiment (runtime-only action, session-merged action, and runtime-default action on the same tab) reached Android/Gecko focus and dispatched but timed out three times; the speculative change was removed. On 0.8.28 the actual permission-free static popup rendered its marker, signed Mozilla AMO TabQR 1.6 rendered a QR independently decoded as https://example.com/, dismiss/disable/absence/uninstall passed, new Home tab refused an action, and switching back to the original HTTPS tab restored popup rendering. Android 15 x86_64 and 93/93 unit tests; physical Oppo not run.
+
 ## [0.8.27] - 2026-12-30 (development candidate, NO-GO)
 
 ### Added

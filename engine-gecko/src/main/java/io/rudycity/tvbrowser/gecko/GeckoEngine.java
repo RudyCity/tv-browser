@@ -627,6 +627,8 @@ public final class GeckoEngine implements BrowserEngine, BrowserExtensions {
     @Override public void onResume() {
         if (!destroyed) {
             session.setActive(true);
+            // WebExtensions track the selected tab separately from renderer visibility.
+            runtime.getWebExtensionController().setTabActive(session, true);
             if (!privateMode) extensions.activate();
         }
     }
@@ -634,7 +636,10 @@ public final class GeckoEngine implements BrowserEngine, BrowserExtensions {
         // A permission dialog must not outlive its visible tab or app window.
         if (sitePermissionDialog != null) sitePermissionDialog.dismiss();
         extensions.deactivate();
-        if (!destroyed) session.setActive(false);
+        if (!destroyed) {
+            runtime.getWebExtensionController().setTabActive(session, false);
+            session.setActive(false);
+        }
     }
     @Override public void destroy() {
         if (destroyed) return;
@@ -655,6 +660,7 @@ public final class GeckoEngine implements BrowserEngine, BrowserExtensions {
         pendingAndroidRequestCode = -1;
         pendingAndroidEpoch = -1;
         extensions.destroy();
+        runtime.getWebExtensionController().setTabActive(session, false);
         view.releaseSession();
         session.close();
         if (view.getParent() instanceof ViewGroup)
