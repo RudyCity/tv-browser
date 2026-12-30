@@ -12,10 +12,13 @@ def valid_arm64_elf(header):
     """A native Chromium binary must be an ELF64 AArch64, not a renamed WebView stub."""
     return (len(header) >= 64 and header[:4] == b"\x7fELF"
             and header[4] == 2 and header[5] == 1 and header[6] == 1
+            and int.from_bytes(header[16:18], "little") == 3
             and int.from_bytes(header[18:20], "little") == 183)
 
 
-def verify(apk, package, aapt, apksigner=None):
+def verify(apk, package, aapt, apksigner):
+    if not apksigner:
+        raise ValueError("APK signature verification is mandatory")
     if not apk.is_file():
         raise ValueError("Native APK file missing")
     with ZipFile(apk) as archive:
@@ -30,8 +33,14 @@ def verify(apk, package, aapt, apksigner=None):
                       if name.startswith("lib/arm64-v8a/") and name.endswith(".so")]
         if not arm64_libs:
             raise ValueError("Native Chromium needs ARM64 shared libraries")
-        if not any(valid_arm64_elf(archive.open(name).read(64)) for name in arm64_libs):
-            raise ValueError("Native shared libraries are not ELF64 AArch64 binaries")
+        engine_libs = [name for name in arm64_libs if name.rsplit("/", 1)[-1]
+                       in {"libchrome.so", "libmonochrome.so"}]
+        if not engine_libs:
+            raise ValueError("Missing expected Chromium engine library")
+        for name in engine_libs:
+            with archive.open(name) as native:
+                if not valid_arm64_elf(native.read(64)):
+                    raise ValueError("Chromium engine library is not ELF64 AArch64 ET_DYN")
     badging = subprocess.run([aapt, "dump", "badging", str(apk)],
                             capture_output=True, text=True, check=True).stdout
     if not re.search(r"package: name='" + re.escape(package) + r"'", badging):
@@ -39,14 +48,12 @@ def verify(apk, package, aapt, apksigner=None):
     sdk = re.search(r"sdkVersion:'([0-9]+)'", badging)
     if not sdk or int(sdk.group(1)) < 29:
         raise ValueError("Native Chromium must declare Android 10+ minimum SDK")
-    if apksigner:
-        subprocess.run([str(apksigner), "verify", "--verbose", str(apk)],
-                       capture_output=True, text=True, check=True)
-    if "leanback" not in badging.lower():
-        tree = subprocess.run([aapt, "dump", "xmltree", str(apk), "AndroidManifest.xml"],
-                              capture_output=True, text=True, check=True).stdout
-        if "android.intent.category.LEANBACK_LAUNCHER" not in tree:
-            raise ValueError("No Android TV launcher")
+    subprocess.run([str(apksigner), "verify", "--verbose", str(apk)],
+                   capture_output=True, text=True, check=True)
+    tree = subprocess.run([aapt, "dump", "xmltree", str(apk), "AndroidManifest.xml"],
+                          capture_output=True, text=True, check=True).stdout
+    if 'android.intent.category.LEANBACK_LAUNCHER' not in tree:
+        raise ValueError("No Android TV launcher")
     digest = hashlib.sha256()
     with apk.open("rb") as fd:
         for block in iter(lambda: fd.read(1024 * 1024), b""):
@@ -60,7 +67,7 @@ def main():
     parser.add_argument("--aapt", required=True)
     parser.add_argument("--apksigner", required=True)
     args = parser.parse_args()
-    print("Verified native Chromium APK; SHA256=" +
+    print("Verified APK structure/signature only; runtime NOT TESTED; SHA256=" +
           verify(args.apk, args.package, args.aapt, args.apksigner))
 
 if __name__ == "__main__":

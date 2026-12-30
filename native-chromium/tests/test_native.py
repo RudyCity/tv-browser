@@ -17,11 +17,48 @@ def elf_arm64_fixture():
     header = bytearray(64)
     header[:4] = b"\x7fELF"
     header[4:7] = bytes([2, 1, 1])
+    header[16:18] = (3).to_bytes(2, "little")
     header[18:20] = (183).to_bytes(2, "little")
     return bytes(header)
 
 
 class BuildPolicyTests(unittest.TestCase):
+    def test_unsupported_host_fails_without_writes(self):
+        with patch.object(build_native.platform, "system", return_value="Windows"):
+            with self.assertRaisesRegex(RuntimeError, "Linux x86-64"):
+                build_native.require_resources(Path("not-created") / "build")
+
+    def test_missing_signature_tool_fails(self):
+        with self.assertRaisesRegex(ValueError, "signature verification is mandatory"):
+            verify_apk.verify(Path("not-present.apk"), "io.rudycity.tvbrowser.chromium", "aapt", None)
+
+    def test_unrelated_arm64_library_is_not_engine(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            apk = Path(tmp) / "not-browser.apk"
+            with ZipFile(apk, "w") as z:
+                z.writestr("AndroidManifest.xml", b"xml")
+                z.writestr("classes.dex", b"dex")
+                z.writestr("lib/arm64-v8a/libhelper.so", elf_arm64_fixture())
+            with self.assertRaisesRegex(ValueError, "Missing expected Chromium"):
+                verify_apk.verify(apk, "io.rudycity.tvbrowser.chromium", "aapt", "apksigner")
+
+    def test_signature_failure_and_no_leanback_fail(self):
+        import subprocess
+        with tempfile.TemporaryDirectory() as tmp:
+            apk = Path(tmp) / "native.apk"
+            with ZipFile(apk, "w") as z:
+                z.writestr("AndroidManifest.xml", b"xml")
+                z.writestr("classes.dex", b"dex")
+                z.writestr("lib/arm64-v8a/libchrome.so", elf_arm64_fixture())
+            badging = SimpleNamespace(stdout="package: name='io.rudycity.tvbrowser.chromium'\nsdkVersion:'29'\nleanback\n")
+            failure = subprocess.CalledProcessError(1, "apksigner")
+            with patch.object(verify_apk.subprocess, "run", side_effect=[badging, failure]):
+                with self.assertRaises(subprocess.CalledProcessError):
+                    verify_apk.verify(apk, "io.rudycity.tvbrowser.chromium", "aapt", "apksigner")
+            with patch.object(verify_apk.subprocess, "run", side_effect=[badging, SimpleNamespace(stdout="verified"), SimpleNamespace(stdout="feature leanback")]):
+                with self.assertRaisesRegex(ValueError, "No Android TV launcher"):
+                    verify_apk.verify(apk, "io.rudycity.tvbrowser.chromium", "aapt", "apksigner")
+
     def test_pinned_upstream(self):
         v = build_native.locked()
         self.assertEqual(v["chromium_version"], "157.0.8103.78")
@@ -75,13 +112,13 @@ class BuildPolicyTests(unittest.TestCase):
                 z.writestr("classes.dex", b"dex")
                 z.writestr("lib/arm64-v8a/libmonochrome.so", elf_arm64_fixture())
             with patch.object(verify_apk.subprocess, "run", return_value=SimpleNamespace(
-                    stdout="package: name='io.rudycity.tvbrowser.chromium'\nsdkVersion:'29'\nleanback\n")):
-                sha = verify_apk.verify(apk, "io.rudycity.tvbrowser.chromium", "aapt")
+                    stdout="package: name='io.rudycity.tvbrowser.chromium'\nsdkVersion:'29'\nandroid.intent.category.LEANBACK_LAUNCHER\n")):
+                sha = verify_apk.verify(apk, "io.rudycity.tvbrowser.chromium", "aapt", "apksigner")
             self.assertEqual(sha, hashlib.sha256(apk.read_bytes()).hexdigest())
             with patch.object(verify_apk.subprocess, "run", return_value=SimpleNamespace(
-                    stdout="package: name='wrong.package'\nsdkVersion:'29'\nleanback\n")):
+                    stdout="package: name='wrong.package'\nsdkVersion:'29'\nandroid.intent.category.LEANBACK_LAUNCHER\n")):
                 with self.assertRaises(ValueError):
-                    verify_apk.verify(apk, "io.rudycity.tvbrowser.chromium", "aapt")
+                    verify_apk.verify(apk, "io.rudycity.tvbrowser.chromium", "aapt", "apksigner")
 
     def test_reject_fake_or_wrong_architecture_native_binaries(self):
         self.assertTrue(verify_apk.valid_arm64_elf(elf_arm64_fixture()))
@@ -95,9 +132,9 @@ class BuildPolicyTests(unittest.TestCase):
             with ZipFile(apk, "w") as z:
                 z.writestr("AndroidManifest.xml", b"xml")
                 z.writestr("classes.dex", b"dex")
-                z.writestr("lib/arm64-v8a/libfake.so", b"not-an-elf")
+                z.writestr("lib/arm64-v8a/libchrome.so", b"not-an-elf")
             with self.assertRaisesRegex(ValueError, "ELF64 AArch64"):
-                verify_apk.verify(apk, "io.rudycity.tvbrowser.chromium", "aapt")
+                verify_apk.verify(apk, "io.rudycity.tvbrowser.chromium", "aapt", "apksigner")
 
     def test_reject_fake_apk_without_native_engine(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -106,7 +143,7 @@ class BuildPolicyTests(unittest.TestCase):
                 z.writestr("AndroidManifest.xml", b"xml")
                 z.writestr("classes.dex", b"dex")
             with self.assertRaises(ValueError):
-                verify_apk.verify(apk, "io.rudycity.tvbrowser.chromium", "aapt")
+                verify_apk.verify(apk, "io.rudycity.tvbrowser.chromium", "aapt", "apksigner")
 
 if __name__ == "__main__":
     unittest.main()

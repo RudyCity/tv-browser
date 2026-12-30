@@ -25,6 +25,33 @@ the upstream mutable /latest hook.
   requirement; its UI is not yet optimized for a television remote.
 * Android 4.4–9 remains on the existing WebView app and its built-in add-ons.
 
+## Build and release boundary
+
+The upstream pinned Titanium recipe is a third-party browser build with bundled
+extension behavior. Its extension-safety policy changes require independent
+security review before this output is suitable for delivery. The source recipe
+does not prove Chrome Web Store signature policy or user permissions. Do not
+treat an APK accepted by the structural verifier as a certified browser.
+
+The official [Chromium Android build requirements](https://chromium.googlesource.com/chromium/src/+/main/docs/android_build_instructions.md)
+require Linux and substantial local disk capacity. The official
+[extensions build flags](https://chromium.googlesource.com/chromium/src/+/HEAD/extensions/buildflags/buildflags.gni)
+distinguish stable desktop extensions from the desktop-Android extension core.
+This is not a general Android WebView extension API.
+
+On 2026-12-30 the available Windows/WSL builder has 15 GiB guest RAM (below the
+16 GiB recipe minimum), no GN/autoninja or JDK keytool in Ubuntu, and only
+approximately 123 GiB physical free storage on D: backing a sparse disk. The
+guest-reported virtual free space is not physically provisioned capacity.
+No dedicated native build was started. No trusted Chromium embedder AAR is
+present in the Android project.
+
+Native artifact verification checks package, minimum SDK, ZIP integrity,
+expected libchrome or libmonochrome ELF64 AArch64 shared-library headers,
+signature and actual Leanback launcher intent metadata. It cannot verify the
+engine's runtime behavior, publisher signing identity, or extension policy.
+Those require independently reviewed source and an owned-device acceptance run.
+
 ## Building
 
 A dedicated Linux x64 builder needs 120 GiB free SSD, 16 GiB RAM minimum

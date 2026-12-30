@@ -3,6 +3,12 @@
 Semua perubahan penting pada proyek ini dicatat di file ini.
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) dan penomoran mengikuti [Semantic Versioning](https://semver.org/).
 
+## [0.8.22] - 2026-12-30
+
+### Changed
+- Native Chromium source-only build now checks Linux x86-64, known memory and build-parent availability before creating a checkout. APK validation requires the signing verifier, the expected Chromium ARM64 shared library, and actual TV launcher intent metadata. These are structural checks, not proof of a functioning browser or extension runtime.
+- Document the genuine on-demand engine distribution path and the separate APK option. Existing app identities, login data and packaged Gecko/WebView behavior are unchanged. No Chrome extension runtime is shipped.
+
 ## [0.8.21] - 2026-12-30
 
 ### Fixed

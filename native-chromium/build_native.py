@@ -10,6 +10,7 @@ import base64
 import hashlib
 import json
 import os
+import platform
 import re
 import secrets
 import shutil
@@ -62,18 +63,22 @@ def run(args, cwd=None, env=None):
     subprocess.run(args, cwd=cwd, env=env, check=True)
 
 def require_resources(workspace):
+    # Do not create directories or run privileged upstream setup before the
+    # host, storage and tool checks pass.
+    if platform.system() != "Linux" or platform.machine().lower() not in ("x86_64", "amd64"):
+        raise RuntimeError("Chromium Android requires a dedicated Linux x86-64 builder")
     if not shutil.which("git") or not shutil.which("keytool"):
         raise RuntimeError("git and JDK keytool are mandatory")
-    workspace.parent.mkdir(parents=True, exist_ok=True)
+    if not workspace.parent.is_dir():
+        raise RuntimeError("Native build parent must already exist on the dedicated builder")
     if workspace.exists():
         raise RuntimeError("Refusing existing native build workspace: " + str(workspace))
     if shutil.disk_usage(workspace.parent).free < 120 * 1024 ** 3:
         raise RuntimeError("Chromium requires at least 120 GiB free disk on builder")
     meminfo = Path("/proc/meminfo")
-    if meminfo.is_file():
-        match = re.search(r"MemTotal:\s+(\d+) kB", meminfo.read_text())
-        if match and int(match.group(1)) < 16 * 1024 ** 2:
-            raise RuntimeError("Chromium build requires at least 16 GiB RAM on runner")
+    match = re.search(r"MemTotal:\s+(\d+) kB", meminfo.read_text()) if meminfo.is_file() else None
+    if not match or int(match.group(1)) < 16 * 1024 ** 2:
+        raise RuntimeError("Chromium build requires verified 16 GiB RAM on runner")
 
 def fetch_pinned(url, digest, target):
     target.parent.mkdir(parents=True, exist_ok=True)

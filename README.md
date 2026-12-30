@@ -77,6 +77,30 @@ Android 10+ companion APK. Android 4.4–9 remains on System WebView. No automat
 native-to-WebView process recovery or Chrome Web Store support exists inside the
 legacy APK.
 
+### Optional engine downloads
+
+For direct APK testers, prefer the smaller WebView Preview and an optional
+separate Gecko APK. The verified 0.8.19 Preview APK is about 19 MB; the
+0.8.21 Gecko ARM64 APK is about 215 MB. They are separate application IDs and
+Android sandboxes, so credentials and sessions are not silently transferred.
+
+For a future Play-distributed single application, official
+[Play Feature Delivery](https://developer.android.com/guide/playcore/feature-delivery)
+can install a signed AAB feature split on demand, with architecture-specific
+native libraries. The base should keep WebView and profiles, and must enable
+Gecko only after the actual split installation and engine initialization succeed.
+Cancellation, failed installation and insufficient storage must leave the
+active engine and tabs intact. Android API 28 and below has a documented
+WebView/SplitCompat limitation, so that flow needs distinct compatibility tests.
+
+The current project uses a direct Gecko library dependency and runtime provider
+discovery, not a Play dynamic feature. The required Feature Delivery dependency,
+signed AAB delivery and runtime split validation have not been implemented or
+tested. Standalone Chromium is a separate browser APK, not an embeddable split:
+it first needs a genuine reviewed Chromium provider and extension-runtime
+acceptance. No remote DEX, arbitrary downloaded native libraries, silent
+installation or profile-cookie migration is proposed.
+
 ## Android target SDK compatibility
 
 The Compose Preview targets Android 15 (API 35) while retaining Android 5.0+
