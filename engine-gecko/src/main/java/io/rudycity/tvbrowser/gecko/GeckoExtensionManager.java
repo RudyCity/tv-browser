@@ -27,14 +27,16 @@ final class GeckoExtensionManager implements BrowserExtensions {
     private static final String BUILTIN_ID = "rudy-page-marker@rudycity.browser";
     private final Activity activity;
     private final WebExtensionController controller;
+    private final GeckoExtensionActions actions;
     private final WebExtensionController.PromptDelegate promptDelegate;
     private boolean active;
     private boolean destroyed;
     private AlertDialog pendingPrompt;
 
-    GeckoExtensionManager(Activity activity, GeckoRuntime runtime) {
+    GeckoExtensionManager(Activity activity, GeckoRuntime runtime, org.mozilla.geckoview.GeckoSession owner) {
         this.activity = activity;
         controller = runtime.getWebExtensionController();
+        actions = new GeckoExtensionActions(activity, runtime, owner);
         // Every remotely installed XPI's required permissions, origin and data-collection
         // declarations need actual human consent. Denial is always the default.
         promptDelegate = new WebExtensionController.PromptDelegate() {
@@ -73,11 +75,14 @@ final class GeckoExtensionManager implements BrowserExtensions {
         if (destroyed || active) return;
         active = true;
         controller.setPromptDelegate(promptDelegate);
+        actions.activate();
+        controller.list().accept(actions::refresh, ignored -> {});
     }
 
     void deactivate() {
         if (!active) return;
         active = false;
+        actions.deactivate();
         if (pendingPrompt != null) pendingPrompt.dismiss();
         pendingPrompt = null;
         controller.setPromptDelegate(null);
@@ -153,6 +158,7 @@ final class GeckoExtensionManager implements BrowserExtensions {
     @Override public void listAddons(ListCallback callback) {
         if (destroyed || !active) return;
         controller.list().accept(installed -> {
+            actions.refresh(installed);
             List<AddonInfo> output = new ArrayList<>();
             for (WebExtension ext : installed) {
                 WebExtension.MetaData meta = ext.metaData;
@@ -238,6 +244,9 @@ final class GeckoExtensionManager implements BrowserExtensions {
             report(callback, false, "Extension not found");
         }, error -> report(callback, false, "Unable to retrieve extension"));
     }
+
+    void pageChanged(String url) { actions.pageChanged(url); }
+    boolean showActions() { return actions.showActions(); }
 
     void destroy() {
         if (destroyed) return;

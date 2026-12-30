@@ -63,6 +63,8 @@ Browser Tools → Save as PDF is enabled only for an active web page and a suppo
 
 ### Firefox WebExtensions
 
+Development candidate 0.8.27 (not distributed, popup rendering NO-GO): **Run extension action** inside Firefox WebExtensions while an HTTPS webpage is open. Only enabled actual Gecko browser/page actions are offered. The separate extension-owned popup closes on navigation, tab changes and dismissal; external popup navigation is blocked. Actual TabQR installation and picker passed; popup did not render in the Android 15 run. Debug-only enum/count logs distinguish click, callback, guard rejection and first paint for the next scoped test.
+
 On the Gecko tester, use normal Firefox GeckoView mode → browser menu →
 Extensions & add-ons. Mozilla's native add-on manager takes priority over
 the Compose WebView add-on panel. It lists installed add-ons, provides explicit

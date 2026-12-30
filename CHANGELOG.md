@@ -8,6 +8,11 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) dan pe
 ### Changed
 - Native Chromium build tooling: a read-only aggregate host preflight now reports physical-resource uncertainty under WSL; the unreviewed pinned third-party recipe stops before downloads or upstream execution. Existing Android WebView/Gecko APKs and version 0.8.25 remain unchanged.
 
+## [0.8.27] - 2026-12-30 (development candidate, NO-GO)
+
+### Added
+- Run enabled Firefox WebExtension actions explicitly on the active HTTPS tab. Gecko owns action dispatch and extension popup rendering; popup sessions are restricted to the same extension origin and closed on navigation, tab change, or dismissal. QA: real AMO TabQR installed and action picker offered it on HTTPS; explicit action click did not render the popup. Debug-only event counters added for callback/guard diagnosis; no tester distributed.
+
 ## [0.8.26] - 2026-12-30
 
 ### Changed

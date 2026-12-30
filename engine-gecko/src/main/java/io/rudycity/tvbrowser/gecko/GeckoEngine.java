@@ -73,9 +73,9 @@ public final class GeckoEngine implements BrowserEngine, BrowserExtensions {
         this.activity = activity;
         listener = callback;
         runtime = GeckoRuntime.getDefault(activity.getApplicationContext());
-        extensions = new GeckoExtensionManager(activity, runtime);
         session = new GeckoSession(new GeckoSessionSettings.Builder()
                 .usePrivateMode(privateMode).useTrackingProtection(true).build());
+        extensions = new GeckoExtensionManager(activity, runtime, session);
         view = new GeckoView(activity);
         documents = new GeckoDocumentGateway(activity, session, view);
         view.setFocusable(true);
@@ -113,7 +113,7 @@ public final class GeckoEngine implements BrowserEngine, BrowserExtensions {
                     GeckoSession from, String url,
                     List<GeckoSession.PermissionDelegate.ContentPermission> perms,
                     Boolean hasUserGesture) {
-                if (location != null && url != null && !location.equals(url)) navigationEpoch++;
+                if (location != null && url != null && !location.equals(url)) { navigationEpoch++; extensions.pageChanged(url); }
                 location = url;
                 documents.setPageUrl(url);
             }
@@ -126,6 +126,7 @@ public final class GeckoEngine implements BrowserEngine, BrowserExtensions {
         session.setProgressDelegate(new GeckoSession.ProgressDelegate() {
             @Override public void onPageStart(GeckoSession from, String url) {
                 navigationEpoch++;
+                extensions.pageChanged(url);
                 location = url;
                 documents.setPageUrl(url);
                 firstContentfulPaint = false;
@@ -546,6 +547,7 @@ public final class GeckoEngine implements BrowserEngine, BrowserExtensions {
     /** Runtime tests must see a real first contentful paint, not merely a constructed View. */
     public boolean hasFirstContentfulPaint() { return firstContentfulPaint; }
     public boolean isPrivateSession() { return privateMode; }
+    @Override public boolean showAddonActions() { return !privateMode && extensions.showActions(); }
     @Override public void listAddons(ListCallback callback) {
         extensions.listAddons(callback);
     }

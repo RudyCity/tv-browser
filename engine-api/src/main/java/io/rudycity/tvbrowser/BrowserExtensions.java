@@ -32,6 +32,7 @@ public interface BrowserExtensions {
     interface ActionCallback {
         void onResult(boolean successful, String message);
     }
+    default boolean showAddonActions() { return false; }
     void listAddons(ListCallback callback);
     void installBundledTestAddon(ActionCallback callback);
     void installSignedXpi(String httpsUrl, ActionCallback callback);

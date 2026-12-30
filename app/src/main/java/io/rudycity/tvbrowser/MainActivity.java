@@ -2027,7 +2027,7 @@ public final class MainActivity extends ComponentActivity {
         provider.listAddons((addons, error) -> {
             if (!activeFirefoxProvider(provider)) return;
             if (error != null) { toast(error); return; }
-            final String[] choices = new String[addons.size() + 2];
+            final String[] choices = new String[addons.size() + 3];
             for (int i = 0; i < addons.size(); i++) {
                 BrowserExtensions.AddonInfo addon = addons.get(i);
                 choices[i] = (addon.enabled ? "[ON] " : "[OFF] ") + addon.name +
@@ -2035,6 +2035,7 @@ public final class MainActivity extends ComponentActivity {
             }
             choices[addons.size()] = "Install bundled Firefox test extension";
             choices[addons.size() + 1] = "Install Mozilla-signed HTTPS .xpi";
+            choices[addons.size() + 2] = "Run extension action";
             RudyDialogUi.showStyled(
                     RudyDialogUi.builder(this)
                             .setTitle("Firefox WebExtensions")
@@ -2058,8 +2059,10 @@ public final class MainActivity extends ComponentActivity {
                                                             showRealFirefoxExtensions(provider);
                                                         });
                                                     }).create());
-                                } else {
+                                } else if (choice == addons.size() + 1) {
                                     promptSignedFirefoxXpi(provider);
+                                } else {
+                                    if (!provider.showAddonActions()) toast("No enabled action for this page. Open an HTTPS webpage first.");
                                 }
                             })
                             .setNegativeButton("Close", null).create());
