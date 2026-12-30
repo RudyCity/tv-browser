@@ -57,8 +57,8 @@ android {
         applicationId 'io.rudycity.tvbrowser'
         minSdk 19
         targetSdk 28
-        versionCode 41
-        versionName '0.8.29'
+        versionCode 42
+        versionName '0.8.30'
         testInstrumentationRunner 'android.test.InstrumentationTestRunner'
         manifestPlaceholders = [browserLabel: '@string/app_name', cleartextPolicy: 'true']
     }

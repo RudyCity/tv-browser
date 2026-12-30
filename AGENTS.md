@@ -102,3 +102,8 @@ Gunakan referensi berikut sebagai standar rujukan utama untuk pekerjaan UI/UX, f
 - The prototype is default-off, foreground modal only, loopback-bound and authenticated with an ephemeral per-session bearer. Stop on panel closure, Activity pause and destroy; revoke one-shot shares on navigation or tab switching.
 - Never expose a remote listener, tunnel, browser automation, credentials, cookies, arbitrary DOM/JS, account data or cross-app actions. The read-only example-origin fixture is deliberately allowlisted; widening it requires a separate public-visibility and consent/security review.
 - Verify JSON-RPC/MCP contracts and negative auth/Host/Origin tests on actual local sockets in host and Android instrumentation; distinguish live UI share, physical device and actual MCP client pairing from synthetic fixtures. No secrets in logs or screenshots.
+
+## Local MCP review beta (0.8.30)
+- Only one IANA HTTPS root proposal at a time. A tool request never opens or fetches a page. On explicit Open & stop, validate same foreground normal owner and exact proposal, revoke listener first, then use normal browser navigation. Decline clears it. No automatic navigation or remote mutation.
+- Excerpts are manually entered/pasted and exactly previewed, bounded to 500 characters, labelled untrusted, never executed. Bind consent to page generation and owner, deny stale context, and consume the approved data once. Keep all private/browser-derived data excluded.
+- Offline panel QA may use an explicitly synthetic page and recording callback, but never claim a completed network load or Dot pairing from that fixture.

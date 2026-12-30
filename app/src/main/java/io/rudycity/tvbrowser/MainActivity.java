@@ -955,7 +955,7 @@ public final class MainActivity extends ComponentActivity {
                 tab.progress = 5;
                 persistTabs();
                 if (active()) {
-                    localMcp.clearShare();
+                    localMcp.clearContext();
                     rendererEvents.onPageStarted(url);
                 }
             }
@@ -1078,7 +1078,7 @@ public final class MainActivity extends ComponentActivity {
             previous.home = homeRequested;
             previous.loading = pageLoading;
             previous.progress = pageProgress;
-            localMcp.clearShare();
+            localMcp.clearContext();
             previous.browser.onPause();
             previous.browser.view().setVisibility(View.GONE);
         }
@@ -1130,7 +1130,7 @@ public final class MainActivity extends ComponentActivity {
             activeTab.home = homeRequested;
             activeTab.loading = pageLoading;
             activeTab.progress = pageProgress;
-            localMcp.clearShare();
+            localMcp.clearContext();
             activeTab.browser.onPause();
             activeTab.browser.view().setVisibility(View.GONE);
         }
@@ -2614,13 +2614,25 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void showLocalMcp() {
-        if (!activityPaused) {
-            localMcp.show(this, () -> {
-                if (activityPaused || activeTab == null || activeTab.privateMode || homeRequested
-                        || engine == null || pageLoading) return null;
-                return LocalMcpProtocol.reviewableOrigin(engine.currentUrl());
-            });
-        }
+        if (activityPaused) return;
+        final BrowserTab owner = activeTab;
+        localMcp.show(this, new LocalMcpPanel.BrowserContext() {
+            @Override public LocalMcpPanel.Page candidate() {
+                if (!canOpenNavigation() || homeRequested) return null;
+                String origin = LocalMcpProtocol.reviewableOrigin(engine.currentUrl());
+                return origin == null ? null : new LocalMcpPanel.Page(origin, owner, owner.navigationSequence);
+            }
+            @Override public boolean canOpenNavigation() {
+                return !activityPaused && owner != null && activeTab == owner && !owner.privateMode
+                        && engine != null && !pageLoading;
+            }
+            @Override public void openNavigation(String reviewedUrl) {
+                if (canOpenNavigation() && reviewedUrl != null
+                        && reviewedUrl.equals(LocalMcpProtocol.reviewableNavigation(reviewedUrl))) {
+                    open(reviewedUrl);
+                }
+            }
+        });
     }
 
     private void showAboutDialog() {

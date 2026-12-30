@@ -35,6 +35,10 @@ final class LocalMcpServer {
     String endpoint() { return "http://127.0.0.1:" + listener.getLocalPort() + "/mcp"; }
     String token() { return token; }
     boolean share(String origin) { return running && protocol.share(origin); }
+    boolean share(String origin, String excerpt) { return running && protocol.share(origin, excerpt); }
+    String pendingNavigation() { return running ? protocol.pendingNavigation() : null; }
+    boolean resolveNavigation(String reviewedUrl) { return running && protocol.resolveNavigation(reviewedUrl); }
+    void clearContext() { protocol.clearContext(); }
     boolean hasShare() { return running && protocol.hasShare(); }
     void clearShare() { protocol.clearShare(); }
     boolean isRunning() { return running; }
@@ -94,11 +98,11 @@ final class LocalMcpServer {
         // are refused. An exact loopback Host defeats DNS rebinding.
         if (headers.containsKey("origin")
                 || !("127.0.0.1:" + listener.getLocalPort()).equals(headers.get("host"))) {
-            reply(out, 403, null); return;
+            reject(in, out, headers, 403); return;
         }
         String bearer = headers.get("authorization");
         if (bearer == null || !MessageDigest.isEqual(("Bearer " + token).getBytes(StandardCharsets.UTF_8),
-                bearer.getBytes(StandardCharsets.UTF_8))) { reply(out, 401, null); return; }
+                bearer.getBytes(StandardCharsets.UTF_8))) { reject(in, out, headers, 401); return; }
         if ("GET /mcp HTTP/1.1".equals(request) || "DELETE /mcp HTTP/1.1".equals(request)) {
             reply(out, 405, null); return;
         }
@@ -126,6 +130,22 @@ final class LocalMcpServer {
                     headers.get("mcp-protocol-version"));
             if (running) reply(out, json == null ? 202 : 200, json == null ? null : json.toString());
         } catch (Exception invalid) { reply(out, 400, null); }
+    }
+
+    private static void reject(InputStream in, OutputStream out, Map<String, String> headers,
+                               int status) throws IOException {
+        // Never parse denied requests. Drain only a small declared body before
+        // closing so normal HTTP clients see the rejection, not TCP reset
+        // from unread bytes. Invalid framing is closed without draining.
+        String length = headers.get("content-length");
+        if (!headers.containsKey("transfer-encoding") && length != null && length.matches("[0-9]{1,5}")) {
+            int n = Integer.parseInt(length);
+            if (n >= 0 && n <= MAX_BODY) {
+                try { new DataInputStream(in).readFully(new byte[n]); }
+                catch (IOException ignored) { /* Socket timeout remains bounded. */ }
+            }
+        }
+        reply(out, status, null);
     }
 
     private static void reply(OutputStream out, int status, String json) throws IOException {

@@ -8,6 +8,13 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) dan pe
 ### Changed
 - Native Chromium build tooling: a read-only aggregate host preflight now reports physical-resource uncertainty under WSL; the unreviewed pinned third-party recipe stops before downloads or upstream execution. Existing Android WebView/Gecko APKs and version 0.8.25 remain unchanged.
 
+## [0.8.30] - 2026-12-31
+
+### Added
+- Local MCP: manually prepare up to 500 characters of public excerpt from an eligible normal example-domain page, review exact text, approve once, or cancel. No DOM access; stale page generation and owner changes reject approval. Explicitly labelled untrusted content is consumed once and revocable.
+- Local MCP: accept one pending navigation proposal to an exact HTTPS IANA example-domain root. Browser user reviews exact destination and either declines or taps Open & stop; the session is revoked before normal browser navigation. No unreviewed URL paths, credentials, ports, private/local hosts, query/fragment, remote mutation or automated browsing.
+- 98/98 host and 6/6 Android tests pass, including actual production-panel acceptance with a synthetic example origin and recording navigation callback: preview/approval, stale page denial, decline, and stop-before-open. Negative authentication closes cleanly after bounded body discard. Offline, physical and ChatGPT integration boundaries remain explicit.
+
 ## [0.8.29] - 2026-12-31
 
 ### Added
