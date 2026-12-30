@@ -6,7 +6,7 @@ android {
     defaultConfig {
         minSdk 29
         targetSdk 36
-        ndk { abiFilters 'arm64-v8a', 'armeabi-v7a', 'x86_64' }
+
     }
     flavorDimensions 'renderer'
     productFlavors {
@@ -21,9 +21,37 @@ android {
     }
 }
 
+configurations {
+    geckoNativeAar
+}
+
+def nativeOutput = layout.buildDirectory.dir('generated/geckoNative/jniLibs')
+android.sourceSets.main.jniLibs.srcDir(nativeOutput.get().asFile)
+def extractGeckoNative = tasks.register('extractGeckoNative', Sync) {
+    inputs.files(configurations.geckoNativeAar)
+    from({ zipTree(configurations.geckoNativeAar.singleFile) }) {
+        include 'jni/**/*.so'
+        eachFile { file -> file.path = file.path.substring('jni/'.length()) }
+        includeEmptyDirs = false
+    }
+    into nativeOutput
+    doFirst {
+        def sha = java.security.MessageDigest.getInstance('SHA-256')
+        configurations.geckoNativeAar.singleFile.withInputStream { stream ->
+            byte[] bytes = new byte[1024 * 1024]
+            int count
+            while ((count = stream.read(bytes)) != -1) sha.update(bytes, 0, count)
+        }
+        if (sha.digest().encodeHex().toString() != '8b8c3b677f8aac38d77bf4ebc7c7790d98bdb975802896687a9bd34623c95aea') {
+            throw new GradleException('Unexpected Gecko artifact; optional native split rejected')
+        }
+    }
+}
+tasks.named('preBuild').configure { dependsOn(extractGeckoNative) }
+
 dependencies {
     implementation project(':app')
-    implementation project(':engine-gecko')
+    geckoNativeAar('org.mozilla.geckoview:geckoview:159.0.20261102144711@aar') { transitive = false }
 }
 
 // Base and optional split must resolve the same shared dependencies.

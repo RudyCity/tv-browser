@@ -30,7 +30,7 @@ public final class EngineFactory {
     /** Private tabs must never fall back to a shared System WebView cookie jar. */
     public static Selection createPrivate(Activity activity, boolean desktop,
                                           BrowserEngine.Listener listener) {
-        if (Build.VERSION.SDK_INT < EnginePolicy.MIN_GECKO_API)
+        if (Build.VERSION.SDK_INT < EnginePolicy.MIN_GECKO_API || !EngineDelivery.readyForGecko(activity))
             throw new IllegalStateException("Private GeckoView needs Android 8+");
         try {
             Class<?> gecko = Class.forName(GECKO_PROVIDER, false, activity.getClassLoader());
@@ -67,7 +67,7 @@ public final class EngineFactory {
 
     static boolean available(Activity activity, String preference) {
         return EnginePolicy.available(Build.VERSION.SDK_INT, preference,
-                providerPresent(activity, GECKO_PROVIDER), providerPresent(activity, PROVIDER));
+                EngineDelivery.readyForGecko(activity) && providerPresent(activity, GECKO_PROVIDER), providerPresent(activity, PROVIDER));
     }
 
     /** No explicit choice is allowed to silently turn into a different renderer. */
@@ -86,7 +86,7 @@ public final class EngineFactory {
     public static Selection create(Activity activity, String preference,
                                    boolean desktop, BrowserEngine.Listener listener) {
         String safePreference = EnginePolicy.sanitize(preference);
-        if (Build.VERSION.SDK_INT >= EnginePolicy.MIN_GECKO_API &&
+        if (Build.VERSION.SDK_INT >= EnginePolicy.MIN_GECKO_API && EngineDelivery.readyForGecko(activity) &&
                 (EnginePolicy.AUTO.equals(safePreference) || EnginePolicy.GECKO.equals(safePreference))) {
             try {
                 Class<?> gecko = Class.forName(GECKO_PROVIDER, false, activity.getClassLoader());

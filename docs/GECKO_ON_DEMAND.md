@@ -3,7 +3,56 @@
 **NO-GO for distribution.** The opt-in package is an isolated QA experiment,
 not an update to the existing browser or an installable tester for users.
 
-## Architecture and actual evidence
+## 0.8.24 native-only feature follow-up
+
+Still **NO-GO for distribution**. Original GeckoView Java code, manifest
+(including the unmodified nonexported clipboard provider) and omni.ja
+remain in base. Only the 13 native libraries per supported ABI go into
+the Android-managed on-demand feature. The build verifies the pinned AAR
+SHA-256 and copies the libraries without altering their bytes. GeckoThread
+uses Context.getPackageResourcePath() for omni, which is why omni stays in base.
+
+Actual signed 0.8.24 QA bundle (before final platform-mount guard) passed the native-feature integrity check:
+39 byte-identical native libraries only in feature, original omni byte-identical
+in base, and the original clipboard provider class defined in base/classes8.dex.
+Synthetic ARM64 bundletool estimates: initial base 34,103,088 bytes,
+base + feature 109,565,511 bytes, marginal feature 75,462,423 bytes.
+These are not actual Play transfer measurements.
+
+Owned offline API35 x86_64 QA results:
+- Base-only package installation and cold start succeeded. The actual UI
+  showed System WebView active, Firefox optional. Cancel returned to home
+  with only initial base/config splits installed.
+- Explicit local testing install produced SplitCompat verified feature
+  and config APKs and extracted genuine libxul, libmozglue and libgkcodecs.
+  After restart, the engine chooser still showed WebView active, but Firefox
+  was available. Explicit selection then caused a genuine Gecko thread crash:
+  dlopen libxul needed libgkcodecs, not found in linker namespace clns-7,
+  despite the library being present in SplitCompat storage.
+- Separate diagnostic: six exact signed base+feature APK splits verified and
+  installed together by Android PackageManager. PM reported both feature
+  and x86_64 feature ABI split. Cold start passed, explicit Firefox selection
+  displayed Firefox GeckoView active with same PID alive/top-resumed and
+  no fresh Gecko crash during the observation. This is **preinstalled split
+  startup**, not on-demand local testing or actual Play delivery.
+- Custom-format clipboard/browser rendering, error/restart regression and
+  physical ARM64/Play delivery remain unverified.
+
+The follow-up guard requires the actual Android mounted module in
+ApplicationInfo.splitNames as well as installedModules and library
+availability. Simulated local delivery alone is insufficient to activate
+Gecko. Never bypass a linker namespace, manually preload arbitrary shared
+libraries, or relax clipboard provider/security behavior to make a demo.
+The final guard compiled and passed unit tests, but was not rebuilt as an AAB or runtime-tested after emulator handoff. The QA-only build flag and distribution NO-GO remain.
+
+Run the native-only integrity check with the original AAR:
+
+    python scripts/check_gecko_native_feature.py path/to/debug.aab path/to/original-gecko.aar
+
+The previous whole-feature package layout check remains a historical
+0.8.23 diagnostic, not the native-only gate.
+
+## 0.8.23 architecture and actual evidence
 
 The modern Gradle root with -PrudyOnDemandGecko=true builds a separate
 io.rudycity.tvbrowser.ondemandqa debug AAB, API29+, target36. It retains System

@@ -7,6 +7,7 @@ import android.content.Context;
 final class EngineDelivery {
     static String defaultPreference() { return EnginePolicy.AUTO; }
     static void attach(Context context) {}
+    static boolean readyForGecko(Activity activity) { return true; }
     static boolean canOffer(Activity activity) { return false; }
     void offer(Activity activity) {
         throw new IllegalStateException("Not a feature-delivery build");

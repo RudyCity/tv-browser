@@ -21,6 +21,20 @@ final class EngineDelivery {
     private boolean showingConsent;
 
     static void attach(Context context) { SplitCompat.installActivity(context); }
+    static boolean readyForGecko(Activity a) {
+        try {
+            boolean installed = SplitInstallManagerFactory.create(a).getInstalledModules().contains(MODULE);
+            String[] splits = a.getApplicationInfo().splitNames;
+            if (!NativeDeliveryPolicy.mounted(splits, MODULE)) return false;
+            ClassLoader loader = a.getClassLoader();
+            if (!(loader instanceof dalvik.system.BaseDexClassLoader)) return false;
+            dalvik.system.BaseDexClassLoader dex = (dalvik.system.BaseDexClassLoader) loader;
+            return NativeDeliveryPolicy.ready(installed, splits, MODULE,
+                    dex.findLibrary("mozglue") != null, dex.findLibrary("xul") != null);
+        } catch (RuntimeException | LinkageError unavailable) {
+            return false;
+        }
+    }
     static boolean canOffer(Activity a) {
         return !EngineFactory.available(a, EnginePolicy.GECKO);
     }
@@ -40,7 +54,9 @@ final class EngineDelivery {
         if (cleanup != null || showingConsent || a.isFinishing() || a.isDestroyed()) return;
         SplitInstallManager manager = SplitInstallManagerFactory.create(a);
         if (manager.getInstalledModules().contains(MODULE)) {
-            message(a, "Firefox engine module installed; reopen the browser to check availability.");
+            message(a, NativeDeliveryPolicy.mounted(a.getApplicationInfo().splitNames, MODULE)
+                    ? "Firefox engine module installed; reopen the browser to check availability."
+                    : "Module not mounted by Android. Firefox stays unavailable; restart after platform installation.");
             return;
         }
         showingConsent = true;
@@ -98,7 +114,7 @@ final class EngineDelivery {
                     break;
                 case SplitInstallSessionStatus.INSTALLED:
                     finish.run();
-                    message(a, "Module installed. Reopen browser engine chooser to switch, if available.");
+                    message(a, "Module delivered. Reopen browser only after Android mounts the signed native split; current engine unchanged.");
                     break;
                 case SplitInstallSessionStatus.CANCELED:
                     finish.run(); message(a, "Installation canceled. Current engine unchanged."); break;

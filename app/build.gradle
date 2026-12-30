@@ -33,6 +33,15 @@ android {
 
     if (onDemandGecko) {
         dynamicFeatures = [':gecko_feature']
+        // Keep original Java, manifest and omni.ja in base; GeckoThread resolves
+        // the latter through Context.getPackageResourcePath(). Only actual
+        // Gecko native binaries move to Android-managed feature JNI splits.
+        packaging.jniLibs.excludes.addAll([
+            '**/libclearkey.so', '**/libcrashhelper.so', '**/libcrashtools.so',
+            '**/libfreebl3.so', '**/libgkcodecs.so', '**/liblgpllibs.so',
+            '**/libmozavcodec.so', '**/libmozavutil.so', '**/libmozglue.so',
+            '**/libnss3.so', '**/libplugin-container.so', '**/libsoftokn3.so', '**/libxul.so'
+        ])
     }
     // Only the standalone Gecko build opts in: no legacy or preview changes.
     splits {
@@ -48,8 +57,8 @@ android {
         applicationId 'io.rudycity.tvbrowser'
         minSdk 19
         targetSdk 28
-        versionCode 35
-        versionName '0.8.23'
+        versionCode 36
+        versionName '0.8.24'
         testInstrumentationRunner 'android.test.InstrumentationTestRunner'
         manifestPlaceholders = [browserLabel: '@string/app_name', cleartextPolicy: 'true']
     }
@@ -143,7 +152,7 @@ androidComponents {
         }
     }
     beforeVariants(selector().withFlavor('renderer', 'chromium')) { variant ->
-        variant.enable = embeddedChromiumAar.isFile()
+        variant.enable = !onDemandGecko && embeddedChromiumAar.isFile()
     }
 }
 
@@ -162,9 +171,8 @@ dependencies {
         // Gecko transitive AndroidX metadata must match between base and feature.
         geckoImplementation 'androidx.lifecycle:lifecycle-viewmodel-savedstate:2.11.0'
         geckoImplementation 'androidx.savedstate:savedstate:1.4.0'
-    } else {
-        geckoImplementation project(':engine-gecko')
     }
+    geckoImplementation project(':engine-gecko')
     chromiumImplementation project(':compose-ui')
     if (embeddedChromiumAar.isFile()) {
         chromiumImplementation files(embeddedChromiumAar)
