@@ -3,6 +3,14 @@
 Semua perubahan penting pada proyek ini dicatat di file ini.
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) dan penomoran mengikuti [Semantic Versioning](https://semver.org/).
 
+## [0.8.20] - 2026-12-30
+
+### Fixed
+- Gecko's app-owned direct `about:blank` Home reset now succeeds silently. External and popup navigation remain HTTPS-only, and insecure/unsupported navigation continues to report errors.
+
+### Changed
+- Android 0.8.20 / versionCode 32. Existing app IDs and signing configuration unchanged; separate Gecko build provides real GeckoView and System WebView.
+
 ## [0.8.19] - 2026-12-30
 
 ### Added

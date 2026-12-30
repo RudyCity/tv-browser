@@ -5,6 +5,7 @@ import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import static org.junit.Assert.*;
@@ -50,6 +51,18 @@ public final class EngineSwitchSmokeTest {
                     throw new AssertionError("Renderer switch failed", failure);
                 }
             });
+            AtomicBoolean blank = new AtomicBoolean(false);
+            for (int i = 0; i < 40 && !blank.get(); i++) {
+                app.onActivity(host -> {
+                    try {
+                        blank.set("about:blank".equals(engine(host).currentUrl()));
+                    } catch (Exception problem) {
+                        throw new AssertionError(problem);
+                    }
+                });
+                if (!blank.get()) android.os.SystemClock.sleep(250);
+            }
+            assertTrue("The shell's exact internal Home reset must reach Gecko", blank.get());
         }
     }
 }

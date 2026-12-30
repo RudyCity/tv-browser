@@ -1,10 +1,10 @@
 # Rudy Browser — Android phone, tablet and TV browser
 
-## Development 0.8.19 Beta: browser profiles, touch gestures and TV remote navigation
+## Development 0.8.20 Beta: browser profiles, touch gestures and TV remote navigation
 
 [Rudy Browser 0.8.5 Beta](https://github.com/RudyCity/tv-browser) incorporates the overhauled Rudy Design System v2, modern edge-to-edge system bar insets (`.navigationBarsPadding()`), dynamic segmented Tab Manager, Unsplash-powered custom Home atmosphere with Speed Dial, and modernized dialogs.
 
-VersionName 0.8.19 / versionCode 31; no native Chromium AAR is bundled. Every change is recorded in [CHANGELOG.md](CHANGELOG.md).
+VersionName 0.8.20 / versionCode 32; no native Chromium AAR is bundled. Every change is recorded in [CHANGELOG.md](CHANGELOG.md).
 
 The redesigned chrome prioritizes webpage space, uses responsive TV controls with visible focus, and keeps tab selection and closing distinct. Compact layouts disclose secondary actions through the existing menu; the updated shell and menu copy support English and Indonesian. The existing customized home choices remain stored locally. Native build and physical input verification are pending.
 

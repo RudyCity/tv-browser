@@ -93,6 +93,9 @@ public final class GeckoEngine implements BrowserEngine, BrowserExtensions {
                     return GeckoResult.fromValue(AllowOrDeny.DENY);
                 }
                 if (isHttps(request.uri)) return null; // Gecko's own HTTPS/TLS checks remain active.
+                // The shell resets hidden native content to exact about:blank when
+                // opening its own Home. Do not treat that direct local reset as a website.
+                if (request.isDirectNavigation && "about:blank".equals(request.uri)) return null;
                 // Only our internally-created HTML start page may use a data: document.
                 if (request.isDirectNavigation && request.uri.startsWith("data:text/html")) {
                     return null;
@@ -566,7 +569,8 @@ public final class GeckoEngine implements BrowserEngine, BrowserExtensions {
         return null;
     }
     @Override public void loadUrl(String url) {
-        if (!destroyed && isHttps(url)) session.loadUri(url);
+        if (destroyed) return;
+        if (isHttps(url) || "about:blank".equals(url)) session.loadUri(url);
         else listener.onError("Only HTTPS navigation is supported in GeckoView preview");
     }
     @Override public void loadHomeHtml(String html) {
