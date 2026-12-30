@@ -55,6 +55,10 @@ real Firefox rendering engine and Firefox WebExtensions; no Chromium AAR or
 Chrome Web Store runtime is bundled. The Gecko flavor is a debug preview,
 not an approved production release.
 
+### Save as PDF
+
+Browser Tools → Save as PDF is enabled only for an active web page and a supported renderer. Firefox requires HTTPS and uses Android's document picker; System WebView uses Android printing. Home cannot be exported and unavailable printing or a pending export is explained instead of silently doing nothing. Physical device PDF export remains unverified.
+
 ### Firefox WebExtensions
 
 On the Gecko tester, use normal Firefox GeckoView mode → browser menu →

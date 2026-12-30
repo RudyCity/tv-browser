@@ -3,6 +3,11 @@
 Semua perubahan penting pada proyek ini dicatat di file ini.
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) dan penomoran mengikuti [Semantic Versioning](https://semver.org/).
 
+## [0.8.25] - 2026-12-30
+
+### Fixed
+- PDF menu reports the active renderer's true eligibility, including Home, Firefox HTTPS requirement, pending export, and missing Android printing. WebView print launch failure returns safely instead of closing the browser. Both menu paths recheck eligibility on action.
+
 ## [0.8.24] - 2026-12-30
 
 ### Changed

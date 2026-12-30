@@ -55,6 +55,8 @@ public interface BrowserEngine {
     default boolean scrollPage(boolean down) { return false; }
     /** Whitelisted native media controls; never run arbitrary website scripts. */
     default boolean executeMediaCommand(String command) { return false; }
+    /** Null means the current renderer can start PDF export. */
+    default String pdfUnavailableReason() { return "PDF unsupported by this engine"; }
     default boolean savePagePdf() { return false; }
     default boolean onActivityResult(int requestCode, int resultCode, android.content.Intent data) {
         return false;

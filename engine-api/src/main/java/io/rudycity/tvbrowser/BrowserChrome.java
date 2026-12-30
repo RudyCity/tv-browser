@@ -224,6 +224,7 @@ public interface BrowserChrome {
         public final boolean tvDevice;
         public final boolean cursorMode;
         public final boolean canSavePdf;
+        public final String pdfUnavailableReason;
         public final boolean hasSitePermissions;
         public final String profileName;
 
@@ -238,6 +239,15 @@ public interface BrowserChrome {
                           boolean desktopMode, boolean darkTheme, boolean tvDevice,
                           boolean cursorMode, boolean canSavePdf, boolean hasSitePermissions,
                           String profileName) {
+            this(currentUrl, currentHost, engineName, desktopMode, darkTheme, tvDevice,
+                    cursorMode, canSavePdf, hasSitePermissions, profileName,
+                    canSavePdf ? null : "Open a webpage first");
+        }
+
+        public ToolsState(String currentUrl, String currentHost, String engineName,
+                          boolean desktopMode, boolean darkTheme, boolean tvDevice,
+                          boolean cursorMode, boolean canSavePdf, boolean hasSitePermissions,
+                          String profileName, String pdfUnavailableReason) {
             this.currentUrl = currentUrl == null ? "" : currentUrl;
             this.currentHost = currentHost == null ? "" : currentHost;
             this.engineName = engineName == null ? "System WebView" : engineName;
@@ -246,6 +256,7 @@ public interface BrowserChrome {
             this.tvDevice = tvDevice;
             this.cursorMode = cursorMode;
             this.canSavePdf = canSavePdf;
+            this.pdfUnavailableReason = pdfUnavailableReason;
             this.hasSitePermissions = hasSitePermissions;
             this.profileName = profileName;
         }

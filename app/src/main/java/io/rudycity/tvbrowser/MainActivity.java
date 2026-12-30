@@ -2425,13 +2425,28 @@ public final class MainActivity extends ComponentActivity {
         dialog.show();
     }
 
+    private String pdfUnavailableReason() {
+        String pageReason = PdfAvailability.pageReason(
+                homeRequested || (activeTab != null && activeTab.home),
+                engine == null ? null : engine.currentUrl());
+        if (pageReason != null) return pageReason;
+        return engine.pdfUnavailableReason();
+    }
+
+    private void saveCurrentPagePdf() {
+        String reason = pdfUnavailableReason();
+        if (reason != null) { toast(reason); return; }
+        if (!engine.savePagePdf()) toast("Could not open PDF export. Try again.");
+    }
+
     private BrowserChrome.ToolsState buildToolsState() {
         String currentUrl = engine == null ? "" : engine.currentUrl();
         String currentHost = ExtensionPolicy.host(currentUrl);
         String engineName = engine == null ? "System WebView" : engine.name();
         boolean desktop = prefs.getBoolean(DESKTOP, false);
         boolean darkTheme = prefs.getBoolean(DARK_THEME, true);
-        boolean canSavePdf = engine != null && UrlTools.isWebUrl(currentUrl);
+        String pdfReason = pdfUnavailableReason();
+        boolean canSavePdf = pdfReason == null;
         boolean hasSitePermissions = engine != null && "Firefox GeckoView".equals(engine.name());
         return new BrowserChrome.ToolsState(
                 currentUrl,
@@ -2443,7 +2458,8 @@ public final class MainActivity extends ComponentActivity {
                 cursorMode,
                 canSavePdf,
                 hasSitePermissions,
-                profiles.active().name
+                profiles.active().name,
+                pdfReason
         );
     }
 
@@ -2465,8 +2481,7 @@ public final class MainActivity extends ComponentActivity {
                     if (engine == null || !engine.scrollPage(false)) toast("Scrolling unavailable");
                 }
                 @Override public void onSavePdf() {
-                    if (engine == null || !engine.savePagePdf())
-                        toast("PDF export unavailable for this page or device");
+                    saveCurrentPagePdf();
                 }
                 @Override public void onFindInPage() {
                     showFindInPage();
@@ -2585,8 +2600,7 @@ public final class MainActivity extends ComponentActivity {
                                         "Light browser chrome enabled");
                                 break;
                             case 12:
-                                if (engine == null || !engine.savePagePdf())
-                                    toast("PDF export unavailable for this page or device");
+                                saveCurrentPagePdf();
                                 break;
                             case 11:
                                 if (engine == null || !engine.showSitePermissions())

@@ -477,6 +477,7 @@ public final class GeckoEngine implements BrowserEngine, BrowserExtensions {
         }
     }
 
+    @Override public String pdfUnavailableReason() { return documents.pdfUnavailableReason(); }
     @Override public boolean savePagePdf() { return documents.savePagePdf(); }
     @Override public boolean onActivityResult(int code, int result, android.content.Intent data) {
         return documents.onActivityResult(code, result, data);

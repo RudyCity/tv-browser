@@ -171,7 +171,7 @@ internal fun BrowserToolsManagerDialog(
             ControlTile(
                 modifier = Modifier.weight(1f),
                 title = "Save as PDF",
-                subtitle = if (state.canSavePdf) "Export document" else "Unavailable",
+                subtitle = if (state.canSavePdf) "Export document" else (state.pdfUnavailableReason ?: "PDF unavailable"),
                 icon = { RudyIcons.Document(size = 18.dp, tint = if (state.canSavePdf) palette.accent else palette.muted) },
                 enabled = state.canSavePdf,
                 onClick = {

@@ -373,8 +373,17 @@ final class GeckoDocumentGateway implements GeckoSession.PromptDelegate {
         }
     }
 
+    String pdfUnavailableReason() {
+        if (pdfCode != -1) return "PDF export already open";
+        if (destroyed || activity.isFinishing() || activity.isDestroyed() ||
+                view.getVisibility() != View.VISIBLE || pageUrl == null)
+            return "Open an active webpage";
+        if (!eligible()) return "Firefox PDF requires HTTPS";
+        return null;
+    }
+
     boolean savePagePdf() {
-        if (!eligible() || pdfCode != -1) return false;
+        if (pdfUnavailableReason() != null) return false;
         Intent create = new Intent(Intent.ACTION_CREATE_DOCUMENT);
         create.addCategory(Intent.CATEGORY_OPENABLE);
         create.setType("application/pdf");
