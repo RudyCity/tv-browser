@@ -4,6 +4,14 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public final class EnginePolicyTest {
+    @Test public void chooserHidesMissingChromiumButRetainsGeckoAndWebView() {
+        assertArrayEquals(new String[]{EnginePolicy.AUTO, EnginePolicy.GECKO, EnginePolicy.WEBVIEW},
+                EnginePolicy.visibleChoices(false));
+        assertArrayEquals(new String[]{EnginePolicy.AUTO, EnginePolicy.GECKO, EnginePolicy.CHROMIUM, EnginePolicy.WEBVIEW},
+                EnginePolicy.visibleChoices(true));
+        assertEquals(EnginePolicy.CHROMIUM, EnginePolicy.sanitize(EnginePolicy.CHROMIUM));
+        assertFalse(EnginePolicy.available(35, EnginePolicy.CHROMIUM, true, false));
+    }
     @Test public void oldAndroidCannotAttemptModernChromium() {
         for (int sdk : new int[]{19, 21, 23, 25, 28}) {
             assertFalse(EnginePolicy.tryChromium(sdk, EnginePolicy.AUTO, true));

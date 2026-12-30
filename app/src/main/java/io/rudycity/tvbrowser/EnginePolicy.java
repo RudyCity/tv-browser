@@ -36,6 +36,12 @@ public final class EnginePolicy {
         return true;
     }
 
+    /** UI choices include installable Gecko but never advertise a missing native Chromium provider. */
+    public static String[] visibleChoices(boolean chromiumAvailable) {
+        return chromiumAvailable ? new String[]{AUTO, GECKO, CHROMIUM, WEBVIEW}
+                : new String[]{AUTO, GECKO, WEBVIEW};
+    }
+
     public static boolean tryGecko(int sdk, String preference, boolean providerPresent) {
         String safe = sanitize(preference);
         return sdk >= MIN_GECKO_API && providerPresent

@@ -8,6 +8,11 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) dan pe
 ### Changed
 - Native Chromium build tooling: a read-only aggregate host preflight now reports physical-resource uncertainty under WSL; the unreviewed pinned third-party recipe stops before downloads or upstream execution. Existing Android WebView/Gecko APKs and version 0.8.25 remain unchanged.
 
+## [0.8.26] - 2026-12-30
+
+### Changed
+- Hide unavailable standalone Chromium in the shared engine chooser and remove the unverified companion launch and unsupported Chrome compatibility action. System WebView, real Firefox and its optional delivery action are unchanged. Existing stored requests still use the original strict renderer capability/fallback policy.
+
 ## [0.8.25] - 2026-12-30
 
 ### Fixed

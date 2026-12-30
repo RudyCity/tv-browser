@@ -55,7 +55,7 @@ public final class ExtensionUi {
     /** Entry point from the toolbar, browser menu and TV remote. */
     public void show() {
         final int count = ExtensionPolicy.IDS.length;
-        final String[] names = new String[count + 6];
+        final String[] names = new String[count + 5];
         for (int i = 0; i < count; i++) {
             String id = ExtensionPolicy.IDS[i];
             names[i] = ExtensionPolicy.NAMES[i] + (settings.enabled(id) ? "  •  ON" : "  •  OFF");
@@ -66,7 +66,6 @@ public final class ExtensionUi {
         names[count + 2] = "Tracker protection status";
         names[count + 3] = "HTML5 video playback controls";
         names[count + 4] = "Reset add-ons and saved scripts";
-        names[count + 5] = "Chrome Web Store / .crx compatibility";
         RudyDialogUi.showStyled(
                 RudyDialogUi.builder(activity)
                         .setTitle(supportedRenderer() ? "Extensions: WebView" : "Extensions: WebView only")
@@ -79,10 +78,7 @@ public final class ExtensionUi {
                                     case 2: showTrackerStatus(); break;
                                     case 3: showVideoControls(); break;
                                     case 4: confirmResetAll(); break;
-                                    default: info("Chrome extensions not available",
-                                        "Chrome Web Store / .crx files are not supported by Android WebView. "
-                                        + "The standalone Chromium embedder and the required extension APIs "
-                                        + "are not integrated. No extension is downloaded or installed.");
+                                    default: break;
                                 }
                             }
                         }).setNegativeButton("Close", null).create());

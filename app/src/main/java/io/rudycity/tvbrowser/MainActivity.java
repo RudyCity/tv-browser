@@ -2208,47 +2208,6 @@ public final class MainActivity extends ComponentActivity {
         }
     }
 
-    /** Launches a separate, manually installed Chromium browser without sharing URL or cookies. */
-    private void showNativeChromium() {
-        if (!profiles.active().isDefault()) {
-            toast(getString(R.string.profile_engine_locked));
-            return;
-        }
-        if (Build.VERSION.SDK_INT < 29) {
-            RudyDialogUi.showStyled(
-                    RudyDialogUi.builder(this).setTitle("Native Chromium unavailable")
-                            .setMessage("Native Chromium requires Android 10+. Continue browsing with WebView.")
-                            .setPositiveButton("OK", null).create());
-            return;
-        }
-        RudyDialogUi.showStyled(
-                RudyDialogUi.builder(this).setTitle("Open separate Chromium app?")
-                        .setMessage("This is an independent browser with its own data and Chrome "
-                                + "extension manager, not an embedded engine. Your current URL, cookies, "
-                                + "account sessions and scripts are not transferred. Rudy Browser remains "
-                                + "available as the WebView fallback if the companion isn't installed.")
-                        .setNegativeButton("Stay here", null)
-                        .setPositiveButton("Open", new DialogInterface.OnClickListener() {
-                            @Override public void onClick(DialogInterface dialog, int which) {
-                                final String pkg = "io.rudycity.tvbrowser.chromium";
-                                Intent launch = getPackageManager().getLaunchIntentForPackage(pkg);
-                                if (launch == null && Build.VERSION.SDK_INT >= 21)
-                                    launch = getPackageManager().getLeanbackLaunchIntentForPackage(pkg);
-                                if (launch == null) {
-                                    toast("Native Chromium companion is not installed");
-                                    return;
-                                }
-                                try {
-                                    startActivity(launch);
-                                } catch (android.content.ActivityNotFoundException invalid) {
-                                    toast("Native Chromium could not be launched");
-                                } catch (SecurityException denied) {
-                                    toast("Native Chromium launch was denied");
-                                }
-                            }
-                        }).create());
-    }
-
     /** Frequent page actions first; advanced settings stay out of the main browser UI. */
     private void showProfileManager() {
         if (clearingBrowserData) return;
@@ -2537,10 +2496,12 @@ public final class MainActivity extends ComponentActivity {
     private void showToolsMenu() {
         final boolean desktop = prefs.getBoolean(DESKTOP, false);
         final String mode = prefs.getString(ENGINE, EngineDelivery.defaultPreference());
+        final boolean hiddenRequest = EnginePolicy.CHROMIUM.equals(mode) &&
+                !EngineFactory.available(this, EnginePolicy.CHROMIUM);
         final String[] options = {
                 "Enter address or search",
-                "Browser engine request: " + mode + " (actual: " +
-                        (engine == null ? "unavailable" : engine.name()) + ")",
+                (hiddenRequest ? "Browser engine: " : "Browser engine request: " + mode + " (actual: ") +
+                        (engine == null ? "unavailable" : engine.name()) + (hiddenRequest ? "" : ")"),
                 desktop ? "Desktop mode: ON" : "Desktop mode: OFF",
                 "Zoom in",
                 "Zoom out",
@@ -2548,7 +2509,6 @@ public final class MainActivity extends ComponentActivity {
                 "HTML5 video playback controls",
                 tvDevice ? (cursorMode ? "Remote pointer: ON" : "Remote pointer: OFF")
                         : "Remote pointer (Android TV only)",
-                "Native Chromium + Chrome Extensions (separate app)",
                 "Clear browsing data",
                 "About Rudy Browser",
                 "Site permissions for current page",
@@ -2579,19 +2539,18 @@ public final class MainActivity extends ComponentActivity {
                             case 7: if (tvDevice) toggleCursorMode();
                                     else toast("Remote pointer is only for Android TV");
                                     break;
-                            case 8: showNativeChromium(); break;
-                            case 9: confirmClear(); break;
-                            case 13:
+                            case 8: confirmClear(); break;
+                            case 12:
                                 if (engine == null || !engine.scrollPage(true))
                                     toast("Scrolling unavailable");
                                 break;
-                            case 14:
+                            case 13:
                                 if (engine == null || !engine.scrollPage(false))
                                     toast("Scrolling unavailable");
                                 break;
-                            case 15: showMemoryAndTabs(); break;
-                            case 17: showProfileManager(); break;
-                            case 16:
+                            case 14: showMemoryAndTabs(); break;
+                            case 16: showProfileManager(); break;
+                            case 15:
                                 boolean dark = !prefs.getBoolean(DARK_THEME, true);
                                 prefs.edit().putBoolean(DARK_THEME, dark).apply();
                                 if (composeChrome != null) composeChrome.setDarkTheme(dark);
@@ -2599,14 +2558,14 @@ public final class MainActivity extends ComponentActivity {
                                 toast(dark ? "Dark browser chrome enabled" :
                                         "Light browser chrome enabled");
                                 break;
-                            case 12:
+                            case 11:
                                 saveCurrentPagePdf();
                                 break;
-                            case 11:
+                            case 10:
                                 if (engine == null || !engine.showSitePermissions())
                                     toast("Site permissions are available for Gecko HTTPS pages");
                                 break;
-                            case 10: showAboutDialog(); break;
+                            case 9: showAboutDialog(); break;
                         }
                     }
                 };
@@ -2735,14 +2694,31 @@ public final class MainActivity extends ComponentActivity {
             toast(getString(R.string.profile_engine_locked));
             return;
         }
-        final String[] labels = {"Automatic (GeckoView / Chromium / WebView)", "Firefox GeckoView", "Standalone Chromium", "System WebView"};
-        final String[] notes = {
-                "Selects the best available engine on this device",
-                "Mozilla Gecko engine with Firefox WebExtensions (Gecko build)",
-                "Requires Android 10+ and bundled Chromium AAR",
-                "Built-in Android System WebView"
-        };
-        final String[] values = {EnginePolicy.AUTO, EnginePolicy.GECKO, EnginePolicy.CHROMIUM, EnginePolicy.WEBVIEW};
+        final boolean chromiumAvailable = EngineFactory.available(this, EnginePolicy.CHROMIUM);
+        final String[] values = EnginePolicy.visibleChoices(chromiumAvailable);
+        final String[] labels = new String[values.length];
+        final String[] notes = new String[values.length];
+        for (int i = 0; i < values.length; i++) {
+            switch (values[i]) {
+                case EnginePolicy.AUTO:
+                    labels[i] = chromiumAvailable ? "Automatic (GeckoView / Chromium / WebView)"
+                            : "Automatic (GeckoView / WebView)";
+                    notes[i] = "Selects the best available engine on this device";
+                    break;
+                case EnginePolicy.GECKO:
+                    labels[i] = "Firefox GeckoView";
+                    notes[i] = "Mozilla Gecko engine with Firefox WebExtensions (Gecko build)";
+                    break;
+                case EnginePolicy.CHROMIUM:
+                    labels[i] = "Standalone Chromium";
+                    notes[i] = "Independent packaged Chromium engine";
+                    break;
+                default:
+                    labels[i] = "System WebView";
+                    notes[i] = "Built-in Android System WebView";
+                    break;
+            }
+        }
         final String current = prefs.getString(ENGINE, EngineDelivery.defaultPreference());
         final String actual = engine == null ? "unavailable" : engine.name();
         final boolean[] available = new boolean[values.length];
