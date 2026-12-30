@@ -1,0 +1,36 @@
+apply plugin: 'com.android.dynamic-feature'
+
+android {
+    namespace 'io.rudycity.tvbrowser.geckofeature'
+    compileSdk 37
+    defaultConfig {
+        minSdk 29
+        targetSdk 36
+        ndk { abiFilters 'arm64-v8a', 'armeabi-v7a', 'x86_64' }
+    }
+    flavorDimensions 'renderer'
+    productFlavors {
+        legacy { dimension 'renderer' }
+        preview { dimension 'renderer' }
+        gecko { dimension 'renderer' }
+        chromium { dimension 'renderer' }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation project(':app')
+    implementation project(':engine-gecko')
+}
+
+// Base and optional split must resolve the same shared dependencies.
+configurations.configureEach {
+    resolutionStrategy.force 'org.jetbrains.kotlin:kotlin-stdlib:2.2.10',
+            'org.jetbrains.kotlin:kotlin-stdlib-jdk7:2.2.10',
+            'org.jetbrains.kotlin:kotlin-stdlib-jdk8:2.2.10',
+            'com.google.android.gms:play-services-basement:18.9.0',
+            'com.google.android.gms:play-services-tasks:18.3.2'
+}

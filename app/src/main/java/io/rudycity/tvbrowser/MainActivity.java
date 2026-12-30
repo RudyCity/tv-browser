@@ -48,6 +48,7 @@ import java.util.List;
 
 /** Responsive Android phone, tablet, and TV shell with explicit engine fallback. */
 public final class MainActivity extends ComponentActivity {
+    private final EngineDelivery engineDelivery = new EngineDelivery();
 
     private static final String BOOKMARKS = "bookmarks";
     private static final String HISTORY = "history";
@@ -124,6 +125,11 @@ public final class MainActivity extends ComponentActivity {
     private boolean restoringSession = true;
     private boolean clearingBrowserData;
 
+
+    @Override protected void attachBaseContext(android.content.Context context) {
+        super.attachBaseContext(context);
+        EngineDelivery.attach(this);
+    }
 
     @Override public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -212,7 +218,7 @@ public final class MainActivity extends ComponentActivity {
             if (i == 0 && activeTab != null) {
                 if (url != null) open(url);
                 else home();
-            } else if (!createBrowserTab(prefs.getString(ENGINE, EnginePolicy.AUTO), url)) {
+            } else if (!createBrowserTab(prefs.getString(ENGINE, EngineDelivery.defaultPreference()), url)) {
                 break;
             }
         }
@@ -499,7 +505,7 @@ public final class MainActivity extends ComponentActivity {
                             if (index >= 0 && index < tabs.size()) confirmNativeTabClose(tabs.get(index), null);
                         }
                         @Override public void newTab() {
-                            createBrowserTab(prefs.getString(ENGINE, EnginePolicy.AUTO), null);
+                            createBrowserTab(prefs.getString(ENGINE, EngineDelivery.defaultPreference()), null);
                         }
                         @Override public void newPrivateTab() {
                             if (!createBrowserTab(EnginePolicy.GECKO, null, true))
@@ -564,7 +570,7 @@ public final class MainActivity extends ComponentActivity {
                         @Override public void openTools() { showToolsManager(); }
                         @Override public void openExtensions() { showExtensions(); }
                         @Override public void newTab() {
-                            createBrowserTab(prefs.getString(ENGINE, EnginePolicy.AUTO), null);
+                            createBrowserTab(prefs.getString(ENGINE, EngineDelivery.defaultPreference()), null);
                         }
                         @Override public void newPrivateTab() {
                             if (!createBrowserTab(EnginePolicy.GECKO, null, true))
@@ -919,7 +925,7 @@ public final class MainActivity extends ComponentActivity {
     };
 
     private void setUpBrowser() {
-        selectEngine(prefs.getString(ENGINE, EnginePolicy.AUTO), null);
+        selectEngine(prefs.getString(ENGINE, EngineDelivery.defaultPreference()), null);
     }
 
     private int maxTabs() {
@@ -1162,7 +1168,7 @@ public final class MainActivity extends ComponentActivity {
         tab.browser.destroy();
         if (tabs.isEmpty()) {
             // Closing the last tab opens one clean home, not a fictitious tab 0.
-            createBrowserTab(prefs.getString(ENGINE, EnginePolicy.AUTO), null);
+            createBrowserTab(prefs.getString(ENGINE, EngineDelivery.defaultPreference()), null);
         } else if (wasActive) {
             int previousIndex = previous == null ? -1 : tabs.indexOf(previous);
             switchBrowserTab(TabClosePolicy.targetIndex(index, tabs.size(), previousIndex));
@@ -1188,7 +1194,7 @@ public final class MainActivity extends ComponentActivity {
     private void confirmCloseAllTabs() {
         Runnable closeAll = () -> {
             clearAllTabSessions();
-            createBrowserTab(prefs.getString(ENGINE, EnginePolicy.AUTO), null);
+            createBrowserTab(prefs.getString(ENGINE, EngineDelivery.defaultPreference()), null);
         };
         if (composeChrome != null) {
             composeChrome.showConfirmation(
@@ -1231,7 +1237,7 @@ public final class MainActivity extends ComponentActivity {
         if (index < 0 || index >= tabs.size()) return;
         BrowserTab target = tabs.get(index);
         String url = target.browser != null ? target.browser.currentUrl() : target.url;
-        String pref = target.privateMode ? EnginePolicy.GECKO : prefs.getString(ENGINE, EnginePolicy.AUTO);
+        String pref = target.privateMode ? EnginePolicy.GECKO : prefs.getString(ENGINE, EngineDelivery.defaultPreference());
         createBrowserTab(pref, url, target.privateMode);
     }
 
@@ -1251,7 +1257,7 @@ public final class MainActivity extends ComponentActivity {
                     showBrowserTabs();
                 }
                 @Override public void onNewTab() {
-                    createBrowserTab(prefs.getString(ENGINE, EnginePolicy.AUTO), null);
+                    createBrowserTab(prefs.getString(ENGINE, EngineDelivery.defaultPreference()), null);
                 }
                 @Override public void onNewPrivateTab() {
                     if (!createBrowserTab(EnginePolicy.GECKO, null, true))
@@ -1397,7 +1403,7 @@ public final class MainActivity extends ComponentActivity {
                 newTab.setBackgroundDrawable(RudyDialogUi.cardDrawable(this, false, hasFocus)));
         newTab.setOnClickListener(v -> {
             if (visible[0] != null) visible[0].dismiss();
-            createBrowserTab(prefs.getString(ENGINE, EnginePolicy.AUTO), null);
+            createBrowserTab(prefs.getString(ENGINE, EngineDelivery.defaultPreference()), null);
         });
         GridLayout.LayoutParams newParams = new GridLayout.LayoutParams();
         newParams.width = cardWidth;
@@ -1659,7 +1665,7 @@ public final class MainActivity extends ComponentActivity {
                 isDark,
                 themeMode,
                 prefs.getBoolean(DESKTOP, false),
-                profiles.active().isDefault() ? prefs.getString(ENGINE, EnginePolicy.AUTO) : EnginePolicy.WEBVIEW,
+                profiles.active().isDefault() ? prefs.getString(ENGINE, EngineDelivery.defaultPreference()) : EnginePolicy.WEBVIEW,
                 engine == null ? "unavailable" : engine.name(),
                 tvDevice,
                 cursorMode,
@@ -1742,7 +1748,7 @@ public final class MainActivity extends ComponentActivity {
             if (composeChrome.showHistoryManager(items, new BrowserChrome.HistoryHandler() {
                 @Override public void onOpen(String url) { open(url); }
                 @Override public void onOpenInNewTab(String url) {
-                    createBrowserTab(prefs.getString(ENGINE, EnginePolicy.AUTO), url);
+                    createBrowserTab(prefs.getString(ENGINE, EngineDelivery.defaultPreference()), url);
                 }
                 @Override public void onRemove(String url) {
                     removeHistoryItem(url);
@@ -1764,7 +1770,7 @@ public final class MainActivity extends ComponentActivity {
             if (composeChrome.showBookmarkManager(items, new BrowserChrome.BookmarkHandler() {
                 @Override public void onOpen(String url) { open(url); }
                 @Override public void onOpenInNewTab(String url) {
-                    createBrowserTab(prefs.getString(ENGINE, EnginePolicy.AUTO), url);
+                    createBrowserTab(prefs.getString(ENGINE, EngineDelivery.defaultPreference()), url);
                 }
                 @Override public void onAdd(String title, String url) {
                     addBookmarkManual(title, url);
@@ -2259,7 +2265,7 @@ public final class MainActivity extends ComponentActivity {
         BrowserTab candidate = new BrowserTab();
         try {
             EngineFactory.Selection prepared = target.isDefault()
-                    ? EngineFactory.create(this, targetPrefs.getString(ENGINE, EnginePolicy.AUTO),
+                    ? EngineFactory.create(this, targetPrefs.getString(ENGINE, EngineDelivery.defaultPreference()),
                             targetPrefs.getBoolean(DESKTOP, false), guardedEvents(candidate))
                     : EngineFactory.createProfile(this, target.id,
                             targetPrefs.getBoolean(DESKTOP, false), guardedEvents(candidate));
@@ -2515,7 +2521,7 @@ public final class MainActivity extends ComponentActivity {
 
     private void showToolsMenu() {
         final boolean desktop = prefs.getBoolean(DESKTOP, false);
-        final String mode = prefs.getString(ENGINE, EnginePolicy.AUTO);
+        final String mode = prefs.getString(ENGINE, EngineDelivery.defaultPreference());
         final String[] options = {
                 "Enter address or search",
                 "Browser engine request: " + mode + " (actual: " +
@@ -2723,12 +2729,15 @@ public final class MainActivity extends ComponentActivity {
                 "Built-in Android System WebView"
         };
         final String[] values = {EnginePolicy.AUTO, EnginePolicy.GECKO, EnginePolicy.CHROMIUM, EnginePolicy.WEBVIEW};
-        final String current = prefs.getString(ENGINE, EnginePolicy.AUTO);
+        final String current = prefs.getString(ENGINE, EngineDelivery.defaultPreference());
         final String actual = engine == null ? "unavailable" : engine.name();
         final boolean[] available = new boolean[values.length];
         for (int i = 0; i < values.length; i++) {
             available[i] = EngineFactory.available(this, values[i]);
-            if (!available[i]) {
+            if (!available[i] && EnginePolicy.GECKO.equals(values[i]) && EngineDelivery.canOffer(this)) {
+                labels[i] += " (install optional engine)";
+                notes[i] = "Install through Android feature delivery; current engine stays active.";
+            } else if (!available[i]) {
                 labels[i] += " (not installed in this build)";
                 notes[i] += ". Not available in this APK/device.";
             }
@@ -2737,6 +2746,10 @@ public final class MainActivity extends ComponentActivity {
                     @Override public void onClick(DialogInterface dialog, int index) {
                         if (index < 0 || index >= values.length) return;
                         if (!available[index]) {
+                            if (EnginePolicy.GECKO.equals(values[index]) && EngineDelivery.canOffer(MainActivity.this)) {
+                                engineDelivery.offer(MainActivity.this);
+                                return;
+                            }
                             toast(getString(R.string.engine_unavailable, labels[index]));
                             return;
                         }
@@ -2838,7 +2851,7 @@ public final class MainActivity extends ComponentActivity {
         prefs.edit().remove(HISTORY).remove(RESTORE_TABS).remove(RESTORE_SELECTED).apply();
         clearAllTabSessions();
         clearingBrowserData = false;
-        createBrowserTab(prefs.getString(ENGINE, EnginePolicy.AUTO), null);
+        createBrowserTab(prefs.getString(ENGINE, EngineDelivery.defaultPreference()), null);
         toast(completed ? "Browser clear APIs completed; old tabs closed"
                 : "Some browser data could not be cleared; check storage and retry");
     }
@@ -2909,7 +2922,7 @@ public final class MainActivity extends ComponentActivity {
                 return;
             }
             createBrowserTab(privatePopup ? EnginePolicy.GECKO :
-                    profiles.active().isDefault() ? prefs.getString(ENGINE, EnginePolicy.AUTO) : EnginePolicy.WEBVIEW,
+                    profiles.active().isDefault() ? prefs.getString(ENGINE, EngineDelivery.defaultPreference()) : EnginePolicy.WEBVIEW,
                     destinationUrl, privatePopup);
         };
         StringBuilder warningBuilder = new StringBuilder();
@@ -3200,6 +3213,7 @@ public final class MainActivity extends ComponentActivity {
 
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (engineDelivery.handleResult(requestCode, resultCode)) return;
         for (BrowserTab tab : new ArrayList<>(tabs)) {
             if (tab.browser != null &&
                     tab.browser.onActivityResult(requestCode, resultCode, data))
@@ -3232,6 +3246,7 @@ public final class MainActivity extends ComponentActivity {
         if (engine != null) engine.onResume();
     }
     @Override protected void onDestroy() {
+        engineDelivery.dispose();
         if (popupDialog != null) popupDialog.dismiss();
         if (downloadDialog != null) downloadDialog.dismiss();
         hideFullscreen();

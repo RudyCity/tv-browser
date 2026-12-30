@@ -2,10 +2,17 @@ plugins {
     id 'com.android.application'
 }
 
+def onDemandGecko = project.findProperty('rudyOnDemandGecko')?.toString() == 'true'
+if (onDemandGecko && !rootProject.hasProperty('geckoModernBuild')) {
+    throw new GradleException('On-demand Gecko requires the modern gecko-build root')
+}
 def embeddedChromiumAar = file('libs/chromium-engine.aar')
 
 // Opt-in per-ABI Gecko debug APKs. The emulator keeps the normal universal APK.
 def rudyGeckoAbiSplits = project.findProperty('rudyGeckoAbiSplits')?.toString() == 'true'
+if (onDemandGecko && rudyGeckoAbiSplits) {
+    throw new GradleException('Use bundletool ABI config splits for the on-demand QA bundle')
+}
 if (rudyGeckoAbiSplits && !rootProject.hasProperty('geckoModernBuild')) {
     throw new GradleException('Gecko ABI splits require the gecko-build Gradle root')
 }
@@ -24,6 +31,9 @@ android {
     compileSdk rootProject.hasProperty('geckoModernBuild') ? 37 : 35
     buildFeatures { buildConfig true }
 
+    if (onDemandGecko) {
+        dynamicFeatures = [':gecko_feature']
+    }
     // Only the standalone Gecko build opts in: no legacy or preview changes.
     splits {
         abi {
@@ -38,8 +48,8 @@ android {
         applicationId 'io.rudycity.tvbrowser'
         minSdk 19
         targetSdk 28
-        versionCode 34
-        versionName '0.8.22'
+        versionCode 35
+        versionName '0.8.23'
         testInstrumentationRunner 'android.test.InstrumentationTestRunner'
         manifestPlaceholders = [browserLabel: '@string/app_name', cleartextPolicy: 'true']
     }
@@ -65,12 +75,15 @@ android {
         // Legacy API19 and Preview API21 remain System WebView builds.
         gecko {
             dimension 'renderer'
-            minSdk 26
+            minSdk onDemandGecko ? 29 : 26
+            if (onDemandGecko) {
+                ndk { abiFilters 'arm64-v8a', 'armeabi-v7a', 'x86_64' }
+            }
             // Android API 36 target for modern phone/tablet distribution.
             // Legacy keeps its older TV target; Preview independently targets 35.
             targetSdk 36
-            applicationIdSuffix '.gecko159'
-            versionNameSuffix '-gecko'
+            applicationIdSuffix onDemandGecko ? '.ondemandqa' : '.gecko159'
+            versionNameSuffix onDemandGecko ? '-ondemandqa' : '-gecko'
             testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
             manifestPlaceholders = [browserLabel: '@string/app_name', cleartextPolicy: 'false']
         }
@@ -86,6 +99,13 @@ android {
     sourceSets {
         preview.java.srcDir 'src/profile/java'
         gecko.java.srcDir 'src/profile/java'
+        if (onDemandGecko) {
+            gecko.java.srcDir 'src/delivery/java'
+            gecko.manifest.srcFile 'src/delivery/AndroidManifest.xml'
+            gecko.res.srcDir 'src/delivery/res'
+        } else {
+            main.java.srcDir 'src/noDelivery/java'
+        }
         chromium.java.srcDir 'src/profile/java'
     }
 
@@ -117,6 +137,11 @@ android {
 
 // Prevent a Chromium-branded variant without a real standalone Chromium embedder.
 androidComponents {
+    if (onDemandGecko) {
+        beforeVariants(selector().all()) { variant ->
+            variant.enable = variant.buildType == 'debug' && variant.productFlavors.any { it.second == 'gecko' }
+        }
+    }
     beforeVariants(selector().withFlavor('renderer', 'chromium')) { variant ->
         variant.enable = embeddedChromiumAar.isFile()
     }
@@ -132,7 +157,14 @@ dependencies {
     chromiumImplementation 'androidx.webkit:webkit:1.12.1'
     previewImplementation project(':compose-ui')
     geckoImplementation project(':compose-ui')
-    geckoImplementation project(':engine-gecko')
+    if (onDemandGecko) {
+        geckoImplementation 'com.google.android.play:feature-delivery:2.1.0'
+        // Gecko transitive AndroidX metadata must match between base and feature.
+        geckoImplementation 'androidx.lifecycle:lifecycle-viewmodel-savedstate:2.11.0'
+        geckoImplementation 'androidx.savedstate:savedstate:1.4.0'
+    } else {
+        geckoImplementation project(':engine-gecko')
+    }
     chromiumImplementation project(':compose-ui')
     if (embeddedChromiumAar.isFile()) {
         chromiumImplementation files(embeddedChromiumAar)
@@ -162,6 +194,10 @@ configurations.configureEach {
     // Keep exact old APK toolchain reproducible; modern Gecko uses its own
     // Android Gradle 9.1 build root and newer compatible Kotlin dependency graph.
     def kotlinVersion = rootProject.hasProperty('geckoModernBuild') ? '2.2.10' : '2.1.20'
+    if (onDemandGecko) {
+        resolutionStrategy.force 'com.google.android.gms:play-services-basement:18.9.0',
+                'com.google.android.gms:play-services-tasks:18.3.2'
+    }
     resolutionStrategy.force(
             "org.jetbrains.kotlin:kotlin-stdlib:${kotlinVersion}",
             "org.jetbrains.kotlin:kotlin-stdlib-jdk7:${kotlinVersion}",

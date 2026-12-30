@@ -84,22 +84,12 @@ separate Gecko APK. The verified 0.8.19 Preview APK is about 19 MB; the
 0.8.21 Gecko ARM64 APK is about 215 MB. They are separate application IDs and
 Android sandboxes, so credentials and sessions are not silently transferred.
 
-For a future Play-distributed single application, official
-[Play Feature Delivery](https://developer.android.com/guide/playcore/feature-delivery)
-can install a signed AAB feature split on demand, with architecture-specific
-native libraries. The base should keep WebView and profiles, and must enable
-Gecko only after the actual split installation and engine initialization succeed.
-Cancellation, failed installation and insufficient storage must leave the
-active engine and tabs intact. Android API 28 and below has a documented
-WebView/SplitCompat limitation, so that flow needs distinct compatibility tests.
-
-The current project uses a direct Gecko library dependency and runtime provider
-discovery, not a Play dynamic feature. The required Feature Delivery dependency,
-signed AAB delivery and runtime split validation have not been implemented or
-tested. Standalone Chromium is a separate browser APK, not an embeddable split:
-it first needs a genuine reviewed Chromium provider and extension-runtime
-acceptance. No remote DEX, arbitrary downloaded native libraries, silent
-installation or profile-cookie migration is proposed.
+An experimental **debug-only** Play Feature Delivery prototype is implemented
+using the official [Play Feature Delivery SDK](https://developer.android.com/guide/playcore/feature-delivery/on-demand).
+See [optional Gecko build and acceptance status](docs/GECKO_ON_DEMAND.md).
+The signed AAB layout segregates Gecko into a true on-demand module, but the
+base-only device test exposed a Gecko provider startup crash. **Do not install
+or distribute this prototype**. Existing direct APK variants remain unchanged.
 
 ## Android target SDK compatibility
 

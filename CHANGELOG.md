@@ -3,6 +3,12 @@
 Semua perubahan penting pada proyek ini dicatat di file ini.
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) dan penomoran mengikuti [Semantic Versioning](https://semver.org/).
 
+## [0.8.23] - 2026-12-30
+
+### Added
+- Debug-only optional Gecko bundle prototype under the modern Gradle root, with separate test package, explicit official Feature Delivery request and authentic architecture splits. The ordinary APK flavors remain unchanged.
+- Bundle layout QA gate validates that Gecko native libraries and resources are isolated in the optional feature. An additional base manifest gate rejects the known eager Gecko provider crash; local base-only API35 emulator launch failed, so this prototype remains NO-GO and is not a downloadable tester.
+
 ## [0.8.22] - 2026-12-30
 
 ### Changed

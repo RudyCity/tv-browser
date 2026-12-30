@@ -1,0 +1,88 @@
+# Gecko optional engine: debug-only delivery experiment
+
+**NO-GO for distribution.** The opt-in package is an isolated QA experiment,
+not an update to the existing browser or an installable tester for users.
+
+## Architecture and actual evidence
+
+The modern Gradle root with -PrudyOnDemandGecko=true builds a separate
+io.rudycity.tvbrowser.ondemandqa debug AAB, API29+, target36. It retains System
+WebView as the initial engine and supplies genuine GeckoView 159 as
+gecko_feature, using Google's Feature Delivery 2.1.0 SDK. No external code
+download or custom installer is implemented. The feature request is explicit,
+and a delivery result does not switch the active renderer. Normal Preview
+and Gecko package identities, profile defaults and dependency graph remain
+unchanged. No release build variant is enabled for this experiment.
+
+Official Google bundletool 1.18.3 validate and jarsigner verification passed
+for the debug AAB generated on 2026-12-30. The archive contains no Gecko
+libxul/libmozglue/omni.ja in base; actual feature carries those resources
+and supported ARM64, ARM32 and x86_64 native libraries.
+
+For a synthetic ARM64 device specification (API35, density/languages copied
+from the QA emulator), bundletool estimated compressed transfer size:
+
+- Initial base: 15,699,120 bytes (~15.7 MB).
+- Base + optional feature: 109,524,797 bytes (~109.5 MB).
+- Marginal feature: 93,825,677 bytes (~93.8 MB).
+
+These are bundletool estimates, not observed Google Play download sizes.
+The actual uncompressed local-test APK file sums are 59,388,701 bytes base
+and 201,224,826 bytes feature. All eight ARM64 split APKs passed apksigner
+verification with the same debug certificate. No physical ARM64 test ran.
+
+On the owned offline API35 x86_64 emulator, official bundletool local testing
+installed the base and configuration splits only, not gecko_feature.
+The app failed before its Activity could appear:
+
+    Unable to get provider org.mozilla.gecko.GeckoClipboardContentProvider
+    ClassNotFoundException
+
+Both generated base-master and gecko_feature-master APK manifests declare
+this unmodified nonexported clipboard provider with grantUriPermissions.
+AGP merges the feature provider into base; Android eagerly attempts to
+instantiate missing Gecko Java classes. Therefore base launch, consent/cancel,
+optional installation, and real Gecko startup are not verified. No live
+Play download, Play upload, external browser/account, or clipboard access
+was tested. The owned emulator was stopped.
+
+## Release gate
+
+Build only in the canonical checkout for QA:
+
+    gradle -p gecko-build -PrudyOnDemandGecko=true :app:bundleGeckoDebug
+
+Use Google's official bundletool local-testing workflow. The signed local
+split set is not a direct APK installer for users. Test the archive layout:
+
+    python scripts/check_gecko_delivery_bundle.py path/to/debug.aab
+
+Always also pass --base-apk and --aapt with the generated base-master APK
+and SDK aapt executable; this checks the known eager-provider startup gate.
+The exact prototype fails that check, therefore do not deliver the bundle or
+its APK splits. No component was disabled, exported, removed or replaced.
+
+## Viable next step
+
+The official GeckoView distribution is a single self-contained Maven AAR.
+Current pinned Gradle metadata publishes the same AAR for API and runtime:
+it does not expose independent Java/provider and native engine feature
+artifacts. Mozilla's split APK native-loading fixes do not prove that
+eager providers can be absent from the initial APK. A future supported
+module architecture must keep the original provider and all required
+Java/component classes available at base startup, then safely package native
+libraries and assets as Android-managed splits. It must preserve clipboard
+URI safety, native child process sandboxing, extension permissions and startup
+across actual install/cancel/error and process recreation. Do not rewrite
+provider semantics or use arbitrary sideloaded DEX/so files.
+
+Until a supported split architecture passes those tests, use the existing
+small WebView Preview APK and the optional separate Gecko tester. Separate
+package sandbox means no cookie/profile migration or same-app engine switch.
+
+## Primary sources
+
+- https://developer.android.com/guide/playcore/feature-delivery/on-demand
+- https://mozilla.github.io/geckoview/consumer/docs/geckoview-quick-start
+- https://bugzilla.mozilla.org/show_bug.cgi?id=1529082
+- https://issuetracker.google.com/issues/257765153

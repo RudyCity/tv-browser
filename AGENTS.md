@@ -88,3 +88,8 @@ Gunakan referensi berikut sebagai standar rujukan utama untuk pekerjaan UI/UX, f
 - Use browser-owned edge rails, never an overlay or event interceptor on the renderer. Respect system/mandatory gesture insets, one pointer and directional threshold; no exclusion rectangles. Preserve explicit accessible controls and TV D-pad.
 - Header-only downward dismissal is opt-in for ordinary sheets; preserve drafts and exclude permission/security/payment prompts. Row swipe only reveals an app-owned action; require explicit confirm before closing/deleting. Never auto-delete system downloads.
 - Test cancel, short/diagonal/reversed drag, duplicate completion, fullscreen, scrolling and accessibility independently. Native build and physical input acceptance are separate.
+
+## On-demand engine experiment (0.8.23)
+- Optional signed Gecko feature delivery is debug-only and opt-in. Keep normal Preview and Gecko APKs independent. Do not enable a release or distribute the experimental split set.
+- The real base-only API35 test fails at the eager GeckoClipboardContentProvider before feature DEX exists. Keep the original nonexported provider and URI permission behavior intact; no disabling/removal/replacement to make base launch.
+- AAB/split signing and archive layout are not runtime acceptance. Require base provider/manifest gate, real base-only launch, explicit cancel/error/install, genuine native Gecko startup, sandbox/clipboard/extension regression and process restart tests. Never claim Play download based on bundletool local testing.
