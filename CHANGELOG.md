@@ -11,7 +11,7 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) dan pe
 ## [0.8.27] - 2026-12-30 (development candidate, NO-GO)
 
 ### Added
-- Run enabled Firefox WebExtension actions explicitly on the active HTTPS tab. Gecko owns action dispatch and extension popup rendering; popup sessions are restricted to the same extension origin and closed on navigation, tab change, or dismissal. QA: real AMO TabQR installed and action picker offered it on HTTPS; explicit action click did not render the popup. Debug-only event counters added for callback/guard diagnosis; no tester distributed.
+- Run enabled Firefox WebExtension actions explicitly on the active HTTPS tab. Gecko owns action dispatch and extension popup rendering; popup sessions are restricted to the same extension origin and closed on navigation, tab change, or dismissal. QA: real AMO TabQR installed and action picker offered it on HTTPS; explicit action click did not render the popup. Debug-only event counters added for callback/guard diagnosis. Repeated exact cc68b61 test confirmed CLICK_DISPATCH followed by CALLBACK_TIMEOUT, no toggle callback or guard rejection. The failure occurs before popup creation; no tester distributed.
 
 ## [0.8.26] - 2026-12-30
 
