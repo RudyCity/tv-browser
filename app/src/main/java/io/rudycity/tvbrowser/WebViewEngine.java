@@ -32,6 +32,9 @@ public final class WebViewEngine implements BrowserEngine {
     private final Listener listener;
     private final String defaultUserAgent;
     private final ExtensionSettings extensions;
+    private final String profileId;
+    private final CookieManager cookies;
+    private final WebStorage storage;
     private volatile String documentUrl;
     private final AtomicInteger blockedTrackers = new AtomicInteger();
     private volatile boolean destroyed;
@@ -43,9 +46,24 @@ public final class WebViewEngine implements BrowserEngine {
     private Runnable popupTimeout;
 
     public WebViewEngine(Activity activity, Listener callback, boolean desktop) {
+        this(activity, callback, desktop, BrowserProfile.DEFAULT);
+    }
+
+    WebViewEngine(Activity activity, Listener callback, boolean desktop, String profileId) {
         listener = callback;
-        extensions = new ExtensionSettings(activity.getSharedPreferences("tv_browser", Context.MODE_PRIVATE));
+        this.profileId = profileId;
+        extensions = new ExtensionSettings(activity.getSharedPreferences(
+                BrowserProfile.preferencesName(profileId), Context.MODE_PRIVATE));
         view = new WebView(activity);
+        try {
+            // Must precede settings, navigation and all cookie/storage access.
+            WebProfileApi.bind(view, profileId);
+            cookies = WebProfileApi.cookies(view, profileId);
+            storage = WebProfileApi.storage(view, profileId);
+        } catch (RuntimeException | LinkageError unavailable) {
+            view.destroy();
+            throw unavailable;
+        }
         view.setFocusable(true);
         view.setFocusableInTouchMode(true);
         view.setWebContentsDebuggingEnabled(false);
@@ -69,8 +87,8 @@ public final class WebViewEngine implements BrowserEngine {
             settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         }
         if (Build.VERSION.SDK_INT >= 26) settings.setSafeBrowsingEnabled(true);
-        CookieManager.getInstance().setAcceptCookie(true);
-        if (Build.VERSION.SDK_INT >= 21) CookieManager.getInstance().setAcceptThirdPartyCookies(view, false);
+        cookies.setAcceptCookie(true);
+        if (Build.VERSION.SDK_INT >= 21) cookies.setAcceptThirdPartyCookies(view, false);
         defaultUserAgent = settings.getUserAgentString();
         setDesktopMode(desktop);
 
@@ -137,6 +155,12 @@ public final class WebViewEngine implements BrowserEngine {
                         !(resultMsg.obj instanceof WebView.WebViewTransport)) return false;
                 final String opener = webView.getUrl();
                 final WebView probe = new WebView(webView.getContext());
+                try { WebProfileApi.bind(probe, profileId); }
+                catch (RuntimeException | LinkageError unavailable) {
+                    probe.destroy();
+                    listener.onError("Profile popup unavailable");
+                    return false;
+                }
                 WebSettings safe = probe.getSettings();
                 safe.setJavaScriptEnabled(false);
                 safe.setDomStorageEnabled(false);
@@ -293,7 +317,7 @@ public final class WebViewEngine implements BrowserEngine {
     @Override public View view() { return view; }
     @Override public String currentUrl() { return view.getUrl(); }
     @Override public String title() { return view.getTitle(); }
-    @Override public String cookieHeader(String url) { return CookieManager.getInstance().getCookie(url); }
+    @Override public String cookieHeader(String url) { return cookies.getCookie(url); }
     @Override public void loadUrl(String url) { view.loadUrl(url); }
     @Override public void loadHomeHtml(String html) { view.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null); }
     @Override public void reload() { view.reload(); }
@@ -353,17 +377,17 @@ public final class WebViewEngine implements BrowserEngine {
     @Override public void clearBrowsingDataWithResult(ClearCallback callback) {
         if (destroyed) { callback.onResult(false); return; }
         view.stopLoading();
-        view.clearCache(true);
+        if (BrowserProfile.DEFAULT.equals(profileId)) view.clearCache(true);
         view.clearHistory();
         view.clearFormData();
-        WebStorage.getInstance().deleteAllData();
+        storage.deleteAllData();
         if (Build.VERSION.SDK_INT >= 21) {
-            CookieManager.getInstance().removeAllCookies(removed -> {
-                CookieManager.getInstance().flush();
+            cookies.removeAllCookies(removed -> {
+                cookies.flush();
                 callback.onResult(!destroyed);
             });
         } else {
-            CookieManager.getInstance().removeAllCookie();
+            cookies.removeAllCookie();
             callback.onResult(!destroyed);
         }
     }

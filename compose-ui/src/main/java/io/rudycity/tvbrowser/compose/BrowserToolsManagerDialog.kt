@@ -44,6 +44,17 @@ internal fun BrowserToolsManagerDialog(
         onDismiss = onDismiss,
         swipeDismissEnabled = true
     ) {
+        ControlTile(
+            modifier = Modifier.fillMaxWidth(),
+            title = "Profiles",
+            subtitle = state.profileName,
+            icon = { RudyIcons.Tools(size = 20.dp, tint = palette.accent) },
+            onClick = {
+                onDismiss()
+                handler.onManageProfiles()
+            }
+        )
+
         // Section 1: Page Control Center
         SectionTitle("PAGE & VIEWPORT")
 

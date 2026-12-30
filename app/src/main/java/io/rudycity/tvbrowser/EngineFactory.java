@@ -48,6 +48,41 @@ public final class EngineFactory {
         }
     }
 
+    static Selection createProfile(Activity activity, String profileId, boolean desktop,
+                                   BrowserEngine.Listener listener) {
+        if (!WebProfileApi.supported())
+            throw new IllegalStateException("Named profile support unavailable");
+        return new Selection(new WebViewEngine(activity, listener, desktop, profileId),
+                "System WebView isolated profile", false);
+    }
+
+    private static boolean providerPresent(Activity activity, String className) {
+        try {
+            Class.forName(className, false, activity.getClassLoader());
+            return true;
+        } catch (ClassNotFoundException | LinkageError | RuntimeException absent) {
+            return false;
+        }
+    }
+
+    static boolean available(Activity activity, String preference) {
+        return EnginePolicy.available(Build.VERSION.SDK_INT, preference,
+                providerPresent(activity, GECKO_PROVIDER), providerPresent(activity, PROVIDER));
+    }
+
+    /** No explicit choice is allowed to silently turn into a different renderer. */
+    static Selection createStrict(Activity activity, String preference, boolean desktop,
+                                  BrowserEngine.Listener listener) {
+        if (!available(activity, preference))
+            throw new IllegalStateException("Requested renderer unavailable in this APK");
+        Selection selected = create(activity, preference, desktop, listener);
+        if (!EnginePolicy.matchesActual(preference, selected.engine.name())) {
+            selected.engine.destroy();
+            throw new IllegalStateException("Requested renderer failed to start");
+        }
+        return selected;
+    }
+
     public static Selection create(Activity activity, String preference,
                                    boolean desktop, BrowserEngine.Listener listener) {
         String safePreference = EnginePolicy.sanitize(preference);

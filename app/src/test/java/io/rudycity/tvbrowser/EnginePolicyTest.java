@@ -38,4 +38,24 @@ public final class EnginePolicyTest {
         assertTrue(EnginePolicy.fallbackReason(35, EnginePolicy.AUTO, false).contains("not packaged"));
         assertTrue(EnginePolicy.fallbackReason(35, EnginePolicy.WEBVIEW, true).contains("manually"));
     }
+
+    @Test public void explicitProviderMustMatchActualEngine() {
+        assertTrue(EnginePolicy.matchesActual("gecko", "Firefox GeckoView"));
+        assertTrue(EnginePolicy.matchesActual("chromium", "Embedded Chromium"));
+        assertTrue(EnginePolicy.matchesActual("webview", "System WebView"));
+        assertFalse(EnginePolicy.matchesActual("gecko", "System WebView"));
+        assertFalse(EnginePolicy.matchesActual("chromium", "System WebView"));
+        assertTrue(EnginePolicy.matchesActual("auto", "System WebView"));
+        assertFalse(EnginePolicy.matchesActual("auto", "unavailable"));
+    }
+
+    @Test public void explicitAvailabilityRespectsPackageAndAndroidApi() {
+        assertFalse(EnginePolicy.available(35, "gecko", false, false));
+        assertFalse(EnginePolicy.available(35, "chromium", true, false));
+        assertFalse(EnginePolicy.available(25, "gecko", true, false));
+        assertFalse(EnginePolicy.available(28, "chromium", false, true));
+        assertTrue(EnginePolicy.available(35, "gecko", true, false));
+        assertTrue(EnginePolicy.available(35, "chromium", false, true));
+        assertTrue(EnginePolicy.available(19, "webview", false, false));
+    }
 }

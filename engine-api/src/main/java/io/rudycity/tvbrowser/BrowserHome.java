@@ -25,4 +25,6 @@ public interface BrowserHome {
     default void setDarkTheme(boolean dark) {}
     /** Refreshes active home data (history, bookmarks, tabs, speed dial) upon visibility change. */
     default void refreshData() {}
+    /** The app shell supplies the active profile preferences before showing Home. */
+    default void setProfilePreferences(android.content.SharedPreferences preferences) {}
 }

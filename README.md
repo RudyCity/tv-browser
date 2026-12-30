@@ -1,16 +1,35 @@
 # Rudy Browser — Android phone, tablet and TV browser
 
-## Development 0.8.18 Beta: browser touch gestures and TV remote navigation
+## Development 0.8.19 Beta: browser profiles, touch gestures and TV remote navigation
 
 [Rudy Browser 0.8.5 Beta](https://github.com/RudyCity/tv-browser) incorporates the overhauled Rudy Design System v2, modern edge-to-edge system bar insets (`.navigationBarsPadding()`), dynamic segmented Tab Manager, Unsplash-powered custom Home atmosphere with Speed Dial, and modernized dialogs.
 
-VersionName 0.8.18 / versionCode 30; no native Chromium AAR is bundled. Every change is recorded in [CHANGELOG.md](CHANGELOG.md).
+VersionName 0.8.19 / versionCode 31; no native Chromium AAR is bundled. Every change is recorded in [CHANGELOG.md](CHANGELOG.md).
 
 The redesigned chrome prioritizes webpage space, uses responsive TV controls with visible focus, and keeps tab selection and closing distinct. Compact layouts disclose secondary actions through the existing menu; the updated shell and menu copy support English and Indonesian. The existing customized home choices remain stored locally. Native build and physical input verification are pending.
 
 Browser remote and keyboard shortcuts now use the public Android window callback, preserving normal dispatch for unhandled keys and the original window callbacks. Device input verification remains necessary.
 
 The shared Android manifest now declares the standard `android.permission.ACCESS_NETWORK_STATE` permission. The Preview package, ABI policy, SDK support, and signing policy are unchanged. This correction is not a confirmed fix for the previously reported physical-device installer failure; build and installation verification are still pending.
+
+### Profile management
+
+Open Browser Tools → Profiles (phone/tablet) or browser menu → Profiles (TV).
+Create up to seven additional profiles, give each a name and avatar color, then
+switch with confirmation. Normal tabs restore their addresses, and bookmarks,
+history, theme, desktop mode, Home shortcuts/wallpaper and extension settings stay profile-specific.
+Default retains the original preferences and renderer storage unchanged.
+
+Additional profiles require the installed System WebView's AndroidX WebKit
+`MULTI_PROFILE` feature. They always use a named WebView profile; no fallback
+to shared cookies or another engine is allowed. The original profile engine menu marks engines unavailable in the installed APK, checks real renderer startup before committing a switch and preserves the current tabs on failure. Other renderers and private Gecko
+tabs are available only in the original profile. Legacy API-19 builds keep the
+original profile only. Switching closes private tabs and unsubmitted forms.
+System downloads are shared; application profiles are not device accounts or
+password-protected user identities. Global browser storage clearing is disabled
+while additional profiles exist. Delete only an inactive named profile with
+confirmation; providers can reject deletion while loaded, so retry after a full
+app restart. Provider/device support and physical UI acceptance require testing.
 
 ## Download / GitHub Pre-release (18 November 2026)
 

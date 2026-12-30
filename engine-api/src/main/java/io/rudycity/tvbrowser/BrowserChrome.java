@@ -225,10 +225,19 @@ public interface BrowserChrome {
         public final boolean cursorMode;
         public final boolean canSavePdf;
         public final boolean hasSitePermissions;
+        public final String profileName;
 
         public ToolsState(String currentUrl, String currentHost, String engineName,
                           boolean desktopMode, boolean darkTheme, boolean tvDevice,
                           boolean cursorMode, boolean canSavePdf, boolean hasSitePermissions) {
+            this(currentUrl, currentHost, engineName, desktopMode, darkTheme, tvDevice,
+                    cursorMode, canSavePdf, hasSitePermissions, "Default");
+        }
+
+        public ToolsState(String currentUrl, String currentHost, String engineName,
+                          boolean desktopMode, boolean darkTheme, boolean tvDevice,
+                          boolean cursorMode, boolean canSavePdf, boolean hasSitePermissions,
+                          String profileName) {
             this.currentUrl = currentUrl == null ? "" : currentUrl;
             this.currentHost = currentHost == null ? "" : currentHost;
             this.engineName = engineName == null ? "System WebView" : engineName;
@@ -238,10 +247,12 @@ public interface BrowserChrome {
             this.cursorMode = cursorMode;
             this.canSavePdf = canSavePdf;
             this.hasSitePermissions = hasSitePermissions;
+            this.profileName = profileName;
         }
     }
 
     interface ToolsHandler {
+        default void onManageProfiles() {}
         void onZoomIn();
         void onZoomOut();
         void onScrollDown();

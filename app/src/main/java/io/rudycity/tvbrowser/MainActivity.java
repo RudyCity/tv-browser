@@ -48,7 +48,7 @@ import java.util.List;
 
 /** Responsive Android phone, tablet, and TV shell with explicit engine fallback. */
 public final class MainActivity extends ComponentActivity {
-    private static final String PREFERENCES = "tv_browser";
+
     private static final String BOOKMARKS = "bookmarks";
     private static final String HISTORY = "history";
     private static final String DESKTOP = "desktop_mode";
@@ -110,6 +110,7 @@ public final class MainActivity extends ComponentActivity {
     private int pageProgress;
     private Button bookmarkButton;
     private SharedPreferences prefs;
+    private BrowserProfileManager profiles;
     private final FullscreenSession<View> customFullscreen = new FullscreenSession<>();
     private FullscreenWindowState fullscreenWindow;
     private boolean activityPaused;
@@ -130,10 +131,14 @@ public final class MainActivity extends ComponentActivity {
                 this::handleBrowserKey));
         tvDevice = detectTvDevice();
         updateSystemBars();
-        prefs = getSharedPreferences(PREFERENCES, MODE_PRIVATE);
+        profiles = new BrowserProfileManager(this);
+        prefs = profiles.preferences(profiles.active().id);
         setUpUi();
         setUpBrowser();
         String launch = getIntent() == null ? null : getIntent().getDataString();
+        if (savedInstanceState != null &&
+                !profiles.active().id.equals(savedInstanceState.getString("profile_id", BrowserProfile.DEFAULT)))
+            savedInstanceState = null;
         String restored = savedInstanceState == null ? null :
                 savedInstanceState.getString("current_url");
         if (UrlTools.isWebUrl(launch)) open(launch);
@@ -163,6 +168,7 @@ public final class MainActivity extends ComponentActivity {
         }
         outState.putStringArrayList("restorable_tabs", new ArrayList<>(snapshot.urls()));
         outState.putInt("selected_tab", snapshot.selected());
+        outState.putString("profile_id", profiles.active().id);
         super.onSaveInstanceState(outState);
     }
 
@@ -507,6 +513,7 @@ public final class MainActivity extends ComponentActivity {
             candidateView = chrome.view();
             parent.addView(candidateView, 1, new LinearLayout.LayoutParams(-1, -2));
             composeChrome = chrome;
+            composeChrome.setDarkTheme(isDarkThemeEffective());
             legacyToolbar.setVisibility(View.GONE);
             updateJavaProgress();
         } catch (ReflectiveOperationException | LinkageError | RuntimeException failure) {
@@ -564,6 +571,8 @@ public final class MainActivity extends ComponentActivity {
                                 toast("Private GeckoView requires Android 8+ and the Gecko APK");
                         }
                     });
+            home.setProfilePreferences(prefs);
+            home.setDarkTheme(isDarkThemeEffective());
             View landing = home.view();
             landing.setVisibility(View.GONE);
             engineSlot.addView(landing, new FrameLayout.LayoutParams(-1, -1));
@@ -925,6 +934,7 @@ public final class MainActivity extends ComponentActivity {
                 return activeTab == tab && engine == tab.browser;
             }
             @Override public void onPageStarted(String url) {
+                if (!tabs.contains(tab)) return;
                 // Invalidates any open popup approval when this tab navigates,
                 // including redirects back to the same URL.
                 tab.navigationSequence++;
@@ -940,6 +950,7 @@ public final class MainActivity extends ComponentActivity {
                 if (active()) rendererEvents.onPageStarted(url);
             }
             @Override public void onPageFinished(String url, String title) {
+                if (!tabs.contains(tab)) return;
                 boolean web = UrlTools.isWebUrl(url);
                 tab.url = web ? url : null;
                 if (title == null || title.trim().isEmpty() || "about:blank".equalsIgnoreCase(title.trim())) {
@@ -1010,26 +1021,47 @@ public final class MainActivity extends ComponentActivity {
     private boolean createBrowserTab(String preference, String restoreUrl,
                                      boolean privateMode) {
         if (clearingBrowserData) return false;
+        if (privateMode && !profiles.active().isDefault()) {
+            toast(getString(R.string.profile_private_unavailable));
+            return false;
+        }
         if (tabs.size() >= maxTabs()) {
             toast("Tab limit reached; close a background tab to free memory");
             return false;
         }
+        BrowserTab tab = prepareBrowserTab(preference, privateMode, false);
+        if (tab == null) return false;
+        attachPreparedTab(tab, restoreUrl);
+        return true;
+    }
+
+    private BrowserTab prepareBrowserTab(String preference, boolean privateMode, boolean strict) {
         BrowserTab tab = new BrowserTab();
         final EngineFactory.Selection selected;
         try {
-            selected = privateMode
+            selected = !profiles.active().isDefault()
+                    ? EngineFactory.createProfile(this, profiles.active().id,
+                            prefs.getBoolean(DESKTOP, false), guardedEvents(tab))
+                    : privateMode
                     ? EngineFactory.createPrivate(this, prefs.getBoolean(DESKTOP, false),
                             guardedEvents(tab))
+                    : strict
+                    ? EngineFactory.createStrict(this, preference,
+                            prefs.getBoolean(DESKTOP, false), guardedEvents(tab))
                     : EngineFactory.create(this, preference,
                             prefs.getBoolean(DESKTOP, false), guardedEvents(tab));
         } catch (RuntimeException | LinkageError problem) {
             status.setText(privateMode ? "Private Gecko tab unavailable on this device"
                     : "Unable to start a new browser tab");
-            return false;
+            return null;
         }
         tab.browser = selected.engine;
         tab.privateMode = privateMode;
         tab.reason = selected.reason;
+        return tab;
+    }
+
+    private void attachPreparedTab(BrowserTab tab, String restoreUrl) {
         BrowserTab previous = activeTab;
         previousActiveTab = previous;
         if (previous != null) {
@@ -1061,7 +1093,6 @@ public final class MainActivity extends ComponentActivity {
         engine.onResume();
         persistTabs();
         syncTabsToChrome();
-        return true;
     }
 
     private void switchBrowserTab(int index) {
@@ -1628,7 +1659,7 @@ public final class MainActivity extends ComponentActivity {
                 isDark,
                 themeMode,
                 prefs.getBoolean(DESKTOP, false),
-                prefs.getString(ENGINE, EnginePolicy.AUTO),
+                profiles.active().isDefault() ? prefs.getString(ENGINE, EnginePolicy.AUTO) : EnginePolicy.WEBVIEW,
                 engine == null ? "unavailable" : engine.name(),
                 tvDevice,
                 cursorMode,
@@ -2136,6 +2167,10 @@ public final class MainActivity extends ComponentActivity {
 
     /** Launches a separate, manually installed Chromium browser without sharing URL or cookies. */
     private void showNativeChromium() {
+        if (!profiles.active().isDefault()) {
+            toast(getString(R.string.profile_engine_locked));
+            return;
+        }
         if (Build.VERSION.SDK_INT < 29) {
             RudyDialogUi.showStyled(
                     RudyDialogUi.builder(this).setTitle("Native Chromium unavailable")
@@ -2172,6 +2207,58 @@ public final class MainActivity extends ComponentActivity {
     }
 
     /** Frequent page actions first; advanced settings stay out of the main browser UI. */
+    private void showProfileManager() {
+        if (clearingBrowserData) return;
+        new BrowserProfileUi(this, profiles, this::switchProfile).show();
+    }
+
+    private void switchProfile(BrowserProfile target) {
+        if (clearingBrowserData || target.id.equals(profiles.active().id)) return;
+        if (!target.isDefault() && !WebProfileApi.supported()) {
+            toast(getString(R.string.profile_unavailable));
+            return;
+        }
+        SharedPreferences targetPrefs = profiles.preferences(target.id);
+        BrowserTab candidate = new BrowserTab();
+        try {
+            EngineFactory.Selection prepared = target.isDefault()
+                    ? EngineFactory.create(this, targetPrefs.getString(ENGINE, EnginePolicy.AUTO),
+                            targetPrefs.getBoolean(DESKTOP, false), guardedEvents(candidate))
+                    : EngineFactory.createProfile(this, target.id,
+                            targetPrefs.getBoolean(DESKTOP, false), guardedEvents(candidate));
+            candidate.browser = prepared.engine;
+            candidate.reason = prepared.reason;
+        } catch (RuntimeException | LinkageError failure) {
+            toast(getString(R.string.profile_switch_failed));
+            return;
+        }
+        persistTabs();
+        try { profiles.select(target.id); }
+        catch (IllegalStateException failure) {
+            candidate.browser.destroy();
+            toast(getString(R.string.profile_save_failed));
+            return;
+        }
+        restoringSession = true;
+        try {
+            if (popupDialog != null) popupDialog.dismiss();
+            if (downloadDialog != null) downloadDialog.dismiss();
+            clearAllTabSessions();
+            prefs = targetPrefs;
+            if (composeChrome != null) composeChrome.setDarkTheme(isDarkThemeEffective());
+            if (composeHome != null) {
+                composeHome.setProfilePreferences(prefs);
+                composeHome.setDarkTheme(isDarkThemeEffective());
+            }
+            attachPreparedTab(candidate, null);
+            restorePersistedTabs();
+        } finally {
+            restoringSession = false;
+        }
+        persistTabs();
+        toast(getString(R.string.profile_active, target.name));
+    }
+
     private void showMenu() {
         final String url = engine == null ? null : engine.currentUrl();
         final boolean bookmarked = UrlTools.isWebUrl(url) && isBookmarked(url);
@@ -2188,7 +2275,8 @@ public final class MainActivity extends ComponentActivity {
                 getString(R.string.chrome_downloads),
                 getString(R.string.chrome_find),
                 getString(R.string.chrome_about),
-                getString(R.string.chrome_settings)
+                getString(R.string.chrome_settings),
+                getString(R.string.profile_menu, profiles.active().name)
         };
         final DialogInterface.OnClickListener selection = new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface dialog, int which) {
@@ -2206,6 +2294,7 @@ public final class MainActivity extends ComponentActivity {
                             case 9: showFindInPage(); break;
                             case 10: showAboutDialog(); break;
                             case 11: showSettingsDialog(); break;
+                            case 12: showProfileManager(); break;
                         }
                     }
                 };
@@ -2310,7 +2399,8 @@ public final class MainActivity extends ComponentActivity {
                 tvDevice,
                 cursorMode,
                 canSavePdf,
-                hasSitePermissions
+                hasSitePermissions,
+                profiles.active().name
         );
     }
 
@@ -2318,6 +2408,7 @@ public final class MainActivity extends ComponentActivity {
         if (composeChrome != null) {
             BrowserChrome.ToolsState state = buildToolsState();
             if (composeChrome.showToolsManager(state, new BrowserChrome.ToolsHandler() {
+                @Override public void onManageProfiles() { showProfileManager(); }
                 @Override public void onZoomIn() {
                     if (engine != null) engine.zoomIn();
                 }
@@ -2390,7 +2481,7 @@ public final class MainActivity extends ComponentActivity {
         final String mode = prefs.getString(ENGINE, EnginePolicy.AUTO);
         final String[] options = {
                 "Enter address or search",
-                "Browser engine: " + mode + " (" +
+                "Browser engine request: " + mode + " (actual: " +
                         (engine == null ? "unavailable" : engine.name()) + ")",
                 desktop ? "Desktop mode: ON" : "Desktop mode: OFF",
                 "Zoom in",
@@ -2408,7 +2499,8 @@ public final class MainActivity extends ComponentActivity {
                 "Scroll page up",
                 "Memory and inactive tabs",
                 prefs.getBoolean(DARK_THEME, true) ?
-                        "Modern touch theme: DARK" : "Modern touch theme: LIGHT"
+                        "Modern touch theme: DARK" : "Modern touch theme: LIGHT",
+                getString(R.string.profile_menu, profiles.active().name)
         };
         final DialogInterface.OnClickListener selection = new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface dialog, int which) {
@@ -2440,6 +2532,7 @@ public final class MainActivity extends ComponentActivity {
                                     toast("Scrolling unavailable");
                                 break;
                             case 15: showMemoryAndTabs(); break;
+                            case 17: showProfileManager(); break;
                             case 16:
                                 boolean dark = !prefs.getBoolean(DARK_THEME, true);
                                 prefs.edit().putBoolean(DARK_THEME, dark).apply();
@@ -2552,7 +2645,39 @@ public final class MainActivity extends ComponentActivity {
         RudyDialogUi.showStyled(dialog.create());
     }
 
+    private boolean switchEngineExplicit(String preference, String restoreUrl) {
+        if (!profiles.active().isDefault() || clearingBrowserData ||
+                !EngineFactory.available(this, preference)) return false;
+        // Prove the requested renderer can initialize before replacing the old one.
+        BrowserTab candidate = prepareBrowserTab(preference, false, true);
+        if (candidate == null) return false;
+        if (!prefs.edit().putString(ENGINE, preference).commit()) {
+            candidate.browser.destroy();
+            return false;
+        }
+        if (engine != null && activeTab != null && !activeTab.privateMode &&
+                !activeTab.crashed && engine.name().equals(candidate.browser.name())) {
+            candidate.browser.destroy();
+            engineReason = candidate.reason;
+            return true; // Same available engine: retain all live tabs and forms.
+        }
+        if (popupDialog != null) popupDialog.dismiss();
+        if (downloadDialog != null) downloadDialog.dismiss();
+        cursorMode = false;
+        pageLoading = false;
+        pageProgress = 0;
+        if (cursorOverlay != null) cursorOverlay.setVisibility(View.GONE);
+        clearAllTabSessions();
+        attachPreparedTab(candidate, restoreUrl);
+        recoveryAttempts = 0;
+        return true;
+    }
+
     private void chooseEngine() {
+        if (!profiles.active().isDefault()) {
+            toast(getString(R.string.profile_engine_locked));
+            return;
+        }
         final String[] labels = {"Automatic (GeckoView / Chromium / WebView)", "Firefox GeckoView", "Standalone Chromium", "System WebView"};
         final String[] notes = {
                 "Selects the best available engine on this device",
@@ -2562,20 +2687,35 @@ public final class MainActivity extends ComponentActivity {
         };
         final String[] values = {EnginePolicy.AUTO, EnginePolicy.GECKO, EnginePolicy.CHROMIUM, EnginePolicy.WEBVIEW};
         final String current = prefs.getString(ENGINE, EnginePolicy.AUTO);
+        final String actual = engine == null ? "unavailable" : engine.name();
+        final boolean[] available = new boolean[values.length];
+        for (int i = 0; i < values.length; i++) {
+            available[i] = EngineFactory.available(this, values[i]);
+            if (!available[i]) {
+                labels[i] += " (not installed in this build)";
+                notes[i] += ". Not available in this APK/device.";
+            }
+        }
         final DialogInterface.OnClickListener selection = new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface dialog, int index) {
+                        if (index < 0 || index >= values.length) return;
+                        if (!available[index]) {
+                            toast(getString(R.string.engine_unavailable, labels[index]));
+                            return;
+                        }
                         final String next = values[index];
                         // A user may switch engines, but private URLs are never
                         // transferred into a normal, persistent renderer.
                         final String url = !BrowserSessionPolicy.canTransferUrl(activeTab != null && activeTab.privateMode)
                                 ? null : engine == null ? null : engine.currentUrl();
                         final Runnable apply = () -> {
-                            prefs.edit().putString(ENGINE, next).apply();
-                            selectEngine(next, url);
-                            recoveryAttempts = 0;
-                            toast(engineReason);
+                            if (switchEngineExplicit(next, url)) {
+                                toast(getString(R.string.engine_active, engine.name()));
+                            } else {
+                                toast(getString(R.string.engine_switch_failed));
+                            }
                         };
-                        if (tabs.size() > 1) {
+                        if (tabs.size() > 1 && (EnginePolicy.AUTO.equals(next) || !EnginePolicy.matchesActual(next, actual))) {
                             String msg = "This closes the other " + (tabs.size() - 1) +
                                     " tab sessions. Cookies, history and site permissions " +
                                     "are not transferred between GeckoView and WebView.";
@@ -2602,27 +2742,27 @@ public final class MainActivity extends ComponentActivity {
         if (composeChrome != null) {
             List<BrowserChrome.ActionItem> items = new ArrayList<>();
             for (int i = 0; i < labels.length; i++) {
-                items.add(new BrowserChrome.ActionItem(labels[i], notes[i], values[i].equals(current)));
+                items.add(new BrowserChrome.ActionItem(labels[i], notes[i], available[i] && values[i].equals(current) && EnginePolicy.matchesActual(values[i], actual)));
             }
-            if (composeChrome.showRichActions("Rendering engine", items,
+            if (composeChrome.showRichActions(getString(R.string.engine_active, actual), items,
                     "No rendering engines available", "Check device WebView installation.",
                     new BrowserChrome.ChoiceHandler() {
                         @Override public void onChoice(int index) { selection.onClick(null, index); }
                     })) {
                 return;
             }
-            composeChrome.showActions("Rendering engine", labels, new BrowserChrome.ChoiceHandler() {
+            composeChrome.showActions(getString(R.string.engine_active, actual), labels, new BrowserChrome.ChoiceHandler() {
                 @Override public void onChoice(int index) { selection.onClick(null, index); }
             });
         } else {
             RudyDialogUi.showStyled(
-                    RudyDialogUi.builder(this).setTitle("Rendering engine")
+                    RudyDialogUi.builder(this).setTitle(getString(R.string.engine_active, actual))
                             .setItems(labels, selection).setNegativeButton("Cancel", null).create());
         }
     }
 
     private void clearBrowsingDataNow() {
-        if (clearingBrowserData) return;
+        if (clearingBrowserData || profiles.list().size() > 1 || !profiles.healthy()) return;
         clearingBrowserData = true;
         // A Gecko runtime owns shared storage; other Gecko tabs will be closed.
         List<BrowserEngine> clearing = new ArrayList<>();
@@ -2667,6 +2807,12 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void confirmClear() {
+        // Existing all-engine cache clear APIs include shared resources. With profiles
+        // present, use history manager or confirmed profile deletion instead.
+        if (profiles.list().size() > 1 || !profiles.healthy()) {
+            toast(getString(R.string.profile_clear_restricted));
+            return;
+        }
         final String title = "Clear browsing data?";
         final String detail = "Closes all tabs and requests deletion of browser cache, " +
                 "history, cookies and web storage. Waits for renderer callbacks; " +
@@ -2726,7 +2872,7 @@ public final class MainActivity extends ComponentActivity {
                 return;
             }
             createBrowserTab(privatePopup ? EnginePolicy.GECKO :
-                    prefs.getString(ENGINE, EnginePolicy.AUTO),
+                    profiles.active().isDefault() ? prefs.getString(ENGINE, EnginePolicy.AUTO) : EnginePolicy.WEBVIEW,
                     destinationUrl, privatePopup);
         };
         StringBuilder warningBuilder = new StringBuilder();

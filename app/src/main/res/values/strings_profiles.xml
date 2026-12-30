@@ -1,0 +1,36 @@
+<resources>
+    <string name="profile_title">Browser profiles</string>
+    <string name="profile_menu">Profiles: %1$s</string>
+    <string name="profile_explanation">Switch spaces without copying login sessions. Each named profile owns its tabs, bookmarks, history and WebView site data. Downloads remain shared.</string>
+    <string name="profile_unavailable">Separate profiles require a System WebView that supports multiple profiles. Update Android System WebView; the original browser remains available.</string>
+    <string name="profile_registry_unavailable">Profile registry could not be read. No saved data was overwritten.</string>
+    <string name="profile_original">Original browser</string>
+    <string name="profile_isolated">Separate WebView space</string>
+    <string name="profile_active">Active: %1$s</string>
+    <string name="profile_open">Open</string>
+    <string name="profile_switch_detail">Normal tab addresses are saved for later. Private tabs and unfinished forms close; website sessions stay in their own profiles.</string>
+    <string name="profile_open_named">Open %1$s</string>
+    <string name="profile_edit">Edit</string>
+    <string name="profile_edit_named">Edit %1$s</string>
+    <string name="profile_delete">Delete</string>
+    <string name="profile_delete_named">Delete %1$s</string>
+    <string name="profile_delete_detail">Remove only this profile and its saved tabs, bookmarks, history and website data. Existing downloads and other profiles stay intact.</string>
+    <string name="profile_delete_retry">WebView could not remove this profile now. Close the app fully, reopen it, and retry from the original profile.</string>
+    <string name="profile_add">Add profile</string>
+    <string name="profile_name">Profile name</string>
+    <string name="profile_avatar_color">Avatar color</string>
+    <string name="profile_blue">Blue</string>
+    <string name="profile_green">Green</string>
+    <string name="profile_gold">Gold</string>
+    <string name="profile_coral">Coral</string>
+    <string name="profile_save">Save profile</string>
+    <string name="profile_name_invalid">Use 1–32 characters.</string>
+    <string name="profile_save_failed">The profile could not be saved. Existing data remains unchanged where possible.</string>
+    <string name="profile_engine_locked">Named profiles use isolated System WebView. Switch to the original profile to use other engines.</string>
+    <string name="profile_private_unavailable">Private Gecko tabs are available only in the original browser profile.</string>
+    <string name="profile_clear_restricted">With multiple profiles, clear history in the History manager or delete an inactive named profile. Global storage clearing is disabled.</string>
+    <string name="engine_active">Active engine: %1$s</string>
+    <string name="engine_unavailable">%1$s. The current engine and tabs were not changed.</string>
+    <string name="engine_switch_failed">The requested engine could not start. Your existing browser tabs remain.</string>
+    <string name="profile_switch_failed">Could not start the separate profile. Your current profile and tabs remain open.</string>
+</resources>

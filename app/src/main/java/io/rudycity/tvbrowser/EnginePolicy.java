@@ -18,6 +18,24 @@ public final class EnginePolicy {
         return AUTO;
     }
 
+    /** Manual selection succeeds only when the actual renderer matches the request. */
+    public static boolean matchesActual(String preference, String actual) {
+        String safe = sanitize(preference);
+        if (AUTO.equals(safe))
+            return "Firefox GeckoView".equals(actual) || "Embedded Chromium".equals(actual)
+                    || "System WebView".equals(actual);
+        if (GECKO.equals(safe)) return "Firefox GeckoView".equals(actual);
+        if (CHROMIUM.equals(safe)) return "Embedded Chromium".equals(actual);
+        return "System WebView".equals(actual);
+    }
+
+    public static boolean available(int sdk, String preference, boolean gecko, boolean chromium) {
+        String safe = sanitize(preference);
+        if (GECKO.equals(safe)) return sdk >= MIN_GECKO_API && gecko;
+        if (CHROMIUM.equals(safe)) return sdk >= MIN_MODERN_CHROMIUM_API && chromium;
+        return true;
+    }
+
     public static boolean tryGecko(int sdk, String preference, boolean providerPresent) {
         String safe = sanitize(preference);
         return sdk >= MIN_GECKO_API && providerPresent

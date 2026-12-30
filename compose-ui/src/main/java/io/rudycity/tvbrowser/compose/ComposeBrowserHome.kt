@@ -87,7 +87,7 @@ class ComposeBrowserHome(
     private val actions: BrowserHome.Actions
 ) : BrowserHome {
 
-    private val prefs = activity.getSharedPreferences("tv_browser", Context.MODE_PRIVATE)
+    private var prefs by mutableStateOf(activity.getSharedPreferences("tv_browser", Context.MODE_PRIVATE))
     private var darkMode by mutableStateOf(
         prefs.getBoolean("dark_mode", true)
     )
@@ -97,11 +97,15 @@ class ComposeBrowserHome(
         setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
         setContent {
             RudyBrowserTheme(darkMode) {
-                RudyHomeContent(
-                    prefs = prefs,
-                    actions = actions,
-                    refreshSignal = refreshSignal
-                )
+                // A profile switch must reset draft state as well as data reads.
+                val profilePrefs = prefs
+                androidx.compose.runtime.key(profilePrefs) {
+                    RudyHomeContent(
+                        prefs = profilePrefs,
+                        actions = actions,
+                        refreshSignal = refreshSignal
+                    )
+                }
             }
         }
     }
@@ -109,6 +113,10 @@ class ComposeBrowserHome(
     override fun view(): View = screen
     override fun setDarkTheme(dark: Boolean) { darkMode = dark }
     override fun refreshData() { refreshSignal++ }
+    override fun setProfilePreferences(preferences: SharedPreferences) {
+        prefs = preferences
+        refreshSignal++
+    }
 }
 
 /**

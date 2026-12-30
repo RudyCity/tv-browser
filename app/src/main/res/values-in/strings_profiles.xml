@@ -1,0 +1,36 @@
+<resources>
+    <string name="profile_title">Profil browser</string>
+    <string name="profile_menu">Profil: %1$s</string>
+    <string name="profile_explanation">Pindah ruang tanpa menyalin sesi login. Setiap profil baru memiliki tab, bookmark, riwayat, dan data situs WebView sendiri. Unduhan tetap bersama.</string>
+    <string name="profile_unavailable">Profil terpisah memerlukan System WebView yang mendukung multi-profil. Perbarui Android System WebView; browser asli tetap tersedia.</string>
+    <string name="profile_registry_unavailable">Daftar profil gagal dibaca. Data tersimpan tidak ditimpa.</string>
+    <string name="profile_original">Browser asli</string>
+    <string name="profile_isolated">Ruang WebView terpisah</string>
+    <string name="profile_active">Aktif: %1$s</string>
+    <string name="profile_open">Buka</string>
+    <string name="profile_switch_detail">Alamat tab biasa disimpan. Tab privat dan formulir yang belum selesai ditutup; sesi situs tetap di profil masing-masing.</string>
+    <string name="profile_open_named">Buka %1$s</string>
+    <string name="profile_edit">Ubah</string>
+    <string name="profile_edit_named">Ubah %1$s</string>
+    <string name="profile_delete">Hapus</string>
+    <string name="profile_delete_named">Hapus %1$s</string>
+    <string name="profile_delete_detail">Hapus hanya profil ini beserta tab, bookmark, riwayat dan data situsnya. Unduhan dan profil lain tetap ada.</string>
+    <string name="profile_delete_retry">WebView belum dapat menghapus profil ini. Tutup aplikasi sepenuhnya, buka kembali, lalu coba dari profil asli.</string>
+    <string name="profile_add">Tambah profil</string>
+    <string name="profile_name">Nama profil</string>
+    <string name="profile_avatar_color">Warna avatar</string>
+    <string name="profile_blue">Biru</string>
+    <string name="profile_green">Hijau</string>
+    <string name="profile_gold">Emas</string>
+    <string name="profile_coral">Koral</string>
+    <string name="profile_save">Simpan profil</string>
+    <string name="profile_name_invalid">Gunakan 1–32 karakter.</string>
+    <string name="profile_save_failed">Profil gagal disimpan. Data lama dipertahankan jika memungkinkan.</string>
+    <string name="profile_engine_locked">Profil baru menggunakan System WebView terpisah. Pindah ke profil asli untuk menggunakan mesin lain.</string>
+    <string name="profile_private_unavailable">Tab privat Gecko hanya tersedia di profil browser asli.</string>
+    <string name="profile_clear_restricted">Jika ada beberapa profil, hapus riwayat lewat menu Riwayat atau hapus profil baru yang tidak aktif. Pembersihan global dinonaktifkan.</string>
+    <string name="engine_active">Mesin aktif: %1$s</string>
+    <string name="engine_unavailable">%1$s. Mesin dan tab saat ini tidak diubah.</string>
+    <string name="engine_switch_failed">Mesin yang dipilih gagal dimulai. Tab browser lama tetap ada.</string>
+    <string name="profile_switch_failed">Profil terpisah gagal dimulai. Profil dan tab saat ini tetap terbuka.</string>
+</resources>

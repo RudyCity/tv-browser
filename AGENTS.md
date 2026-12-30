@@ -72,6 +72,13 @@ Gunakan referensi berikut sebagai standar rujukan utama untuk pekerjaan UI/UX, f
 - [mobbin.com](https://mobbin.com): Referensi real app flows, UX journeys, onboarding, dan state transitions.
 - Panduan lengkap: skill `curated-design-references` (`C:\Users\USER\.gemini\config\skills\curated-design-references\SKILL.md`).
 
+## Profile ownership (0.8.19)
+- Preserve the original `tv_browser` preference file and existing renderer storage; never read, clone or migrate authentication cookies between profiles.
+- Named profiles require actual WebView `MULTI_PROFILE` support and bind before any renderer access. Every popup and cookie/storage operation must use the owning profile; no shared-engine fallback.
+- Home state, tab snapshots, history, bookmarks and renderer preferences are profile-bound. Reject stale callbacks from destroyed tabs. Reset draft UI on switching and keep system downloads shared.
+- Only explicit confirmation may delete an inactive named profile; never delete the default. Provider failure must retain registry metadata; global clearing is disabled while profiles coexist.
+- Unit identity tests, native provider fixture tests, and physical install/interaction are separate evidence.
+
 ## Gesture ownership (0.8.17)
 - Use browser-owned edge rails, never an overlay or event interceptor on the renderer. Respect system/mandatory gesture insets, one pointer and directional threshold; no exclusion rectangles. Preserve explicit accessible controls and TV D-pad.
 - Header-only downward dismissal is opt-in for ordinary sheets; preserve drafts and exclude permission/security/payment prompts. Row swipe only reveals an app-owned action; require explicit confirm before closing/deleting. Never auto-delete system downloads.

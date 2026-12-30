@@ -3,6 +3,19 @@
 Semua perubahan penting pada proyek ini dicatat di file ini.
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) dan penomoran mengikuti [Semantic Versioning](https://semver.org/).
 
+## [0.8.19] - 2026-12-30
+
+### Added
+- Browser profile registry and management dialog, exposed in phone/tablet Tools and native TV menu. Create, rename, change avatar color, switch and explicitly delete inactive profiles. Profile-specific preferences, bookmark/history and tab-address restoration remain separate from the original browser.
+- Modern WebView profile binding through AndroidX WebKit 1.12.1, checked for actual provider support before creating a named renderer; default profile keys and sessions remain unchanged. Separate profiles never fall back to shared storage.
+- Scoped popup binding, profile cookie access and storage handling, ID/EN labels, and profile identity unit tests. Loaded provider profiles may require a process restart before deletion.
+
+### Fixed
+- Engine chooser reports actual renderer and marks unavailable packaged engines. Explicit switches initialize the requested renderer before closing old tabs or persisting the request; failure preserves existing tabs. Selecting the already-active renderer retains its live tabs.
+
+### Changed
+- Android 0.8.19 / versionCode 31; application IDs and signing configuration unchanged. Single activity routing prevents concurrent browser instances from racing profile selection. Global browser storage clear is disabled when any extra profile exists.
+
 ## [0.8.18] - 2026-12-29
 
 ### Fixed
