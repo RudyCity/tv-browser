@@ -1,0 +1,8 @@
+{
+  "manifest_version": 2,
+  "name": "Rudy Static Popup QA",
+  "version": "1.0",
+  "description": "Local permission-free fixture for the Gecko popup callback.",
+  "browser_specific_settings": {"gecko": {"id": "rudy-static-popup-qa@rudycity.browser"}},
+  "browser_action": {"default_title": "Rudy Static Popup QA", "default_popup": "popup.html"}
+}

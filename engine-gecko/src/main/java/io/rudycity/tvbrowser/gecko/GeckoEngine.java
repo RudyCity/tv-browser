@@ -548,6 +548,10 @@ public final class GeckoEngine implements BrowserEngine, BrowserExtensions {
     public boolean hasFirstContentfulPaint() { return firstContentfulPaint; }
     public boolean isPrivateSession() { return privateMode; }
     @Override public boolean showAddonActions() { return !privateMode && extensions.showActions(); }
+    @Override public boolean hasStaticPopupQa() { return !privateMode && extensions.hasStaticPopupQa(); }
+    @Override public void installStaticPopupQa(ActionCallback callback) {
+        if (!privateMode) extensions.installStaticPopupQa(callback);
+    }
     @Override public void listAddons(ListCallback callback) {
         extensions.listAddons(callback);
     }

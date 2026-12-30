@@ -176,6 +176,22 @@ final class GeckoExtensionManager implements BrowserExtensions {
         }));
     }
 
+    @Override public boolean hasStaticPopupQa() {
+        if ((activity.getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) == 0)
+            return false;
+        try (java.io.InputStream fixture = activity.getAssets().open("rudy_static_popup_qa/manifest.json")) {
+            return true;
+        } catch (java.io.IOException unavailable) { return false; }
+    }
+
+    @Override public void installStaticPopupQa(ActionCallback callback) {
+        if (destroyed || !active || !hasStaticPopupQa()) return;
+        controller.ensureBuiltIn("resource://android/assets/rudy_static_popup_qa/",
+                "rudy-static-popup-qa@rudycity.browser").accept(
+                addon -> report(callback, true, "Installed local static popup QA"),
+                error -> report(callback, false, "Static popup QA install failed"));
+    }
+
     @Override public void installBundledTestAddon(ActionCallback callback) {
         if (destroyed || !active) return;
         // Only an original, no-privilege extension shipped in this APK, scoped to example.com.

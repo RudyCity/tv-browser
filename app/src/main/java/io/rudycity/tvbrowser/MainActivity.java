@@ -2027,7 +2027,8 @@ public final class MainActivity extends ComponentActivity {
         provider.listAddons((addons, error) -> {
             if (!activeFirefoxProvider(provider)) return;
             if (error != null) { toast(error); return; }
-            final String[] choices = new String[addons.size() + 3];
+            final boolean staticQa = provider.hasStaticPopupQa();
+            final String[] choices = new String[addons.size() + (staticQa ? 4 : 3)];
             for (int i = 0; i < addons.size(); i++) {
                 BrowserExtensions.AddonInfo addon = addons.get(i);
                 choices[i] = (addon.enabled ? "[ON] " : "[OFF] ") + addon.name +
@@ -2036,6 +2037,7 @@ public final class MainActivity extends ComponentActivity {
             choices[addons.size()] = "Install bundled Firefox test extension";
             choices[addons.size() + 1] = "Install Mozilla-signed HTTPS .xpi";
             choices[addons.size() + 2] = "Run extension action";
+            if (staticQa) choices[addons.size() + 3] = "Install static popup QA (debug only)";
             RudyDialogUi.showStyled(
                     RudyDialogUi.builder(this)
                             .setTitle("Firefox WebExtensions")
@@ -2061,8 +2063,20 @@ public final class MainActivity extends ComponentActivity {
                                                     }).create());
                                 } else if (choice == addons.size() + 1) {
                                     promptSignedFirefoxXpi(provider);
-                                } else {
+                                } else if (choice == addons.size() + 2) {
                                     if (!provider.showAddonActions()) toast("No enabled action for this page. Open an HTTPS webpage first.");
+                                } else if (staticQa && provider.hasStaticPopupQa()) {
+                                    RudyDialogUi.showStyled(RudyDialogUi.builder(this)
+                                            .setTitle("Install local static popup QA?")
+                                            .setMessage("Debug-only first-party fixture. No permissions, scripts or network.")
+                                            .setNegativeButton("Cancel", null)
+                                            .setPositiveButton("Install", (ignored, which) -> {
+                                                if (!activeFirefoxProvider(provider)) return;
+                                                provider.installStaticPopupQa((ok, msg) -> {
+                                                    if (!activeFirefoxProvider(provider)) return;
+                                                    toast(msg); showRealFirefoxExtensions(provider);
+                                                });
+                                            }).create());
                                 }
                             })
                             .setNegativeButton("Close", null).create());

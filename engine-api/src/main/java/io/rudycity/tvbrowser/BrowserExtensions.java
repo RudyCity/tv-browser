@@ -33,6 +33,8 @@ public interface BrowserExtensions {
         void onResult(boolean successful, String message);
     }
     default boolean showAddonActions() { return false; }
+    default boolean hasStaticPopupQa() { return false; }
+    default void installStaticPopupQa(ActionCallback callback) { callback.onResult(false, "QA fixture unavailable"); }
     void listAddons(ListCallback callback);
     void installBundledTestAddon(ActionCallback callback);
     void installSignedXpi(String httpsUrl, ActionCallback callback);

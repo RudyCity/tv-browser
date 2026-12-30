@@ -40,7 +40,8 @@ final class GeckoExtensionActions implements WebExtension.ActionDelegate {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Map<Event, Integer> counts = new EnumMap<>(Event.class);
     private enum Event {
-        ACTION_UPDATE, PICKER_SHOWN, CLICK_REJECTED, CLICK_DISPATCH, CLICK_ERROR,
+        ACTION_UPDATE_RUNTIME, ACTION_UPDATE_SESSION, PICK_RUNTIME, PICK_SESSION, PICK_SESSION_MERGED,
+        PICKER_SHOWN, CLICK_REJECTED, CLICK_DISPATCH, CLICK_ERROR,
         CALLBACK_TIMEOUT, TOGGLE_CALLBACK, UNSOLICITED_OPEN, GUARD_PAGE,
         GUARD_REQUEST, GUARD_EXPIRED, GUARD_ORIGIN, POPUP_SESSION_RETURNED,
         POPUP_FIRST_PAINT, POPUP_NAVIGATION_DENIED, POPUP_CLOSED
@@ -114,7 +115,7 @@ final class GeckoExtensionActions implements WebExtension.ActionDelegate {
 
     private void remember(WebExtension ext, GeckoSession session, WebExtension.Action action, String type) {
         if (!active || !sameInstalled(ext, registered.get(ext.id)) || (session != null && session != owner)) return;
-        event(Event.ACTION_UPDATE);
+        event(session == null ? Event.ACTION_UPDATE_RUNTIME : Event.ACTION_UPDATE_SESSION);
         (session == null ? defaults : overrides).put(ext.id + type, action);
     }
     @Override public void onBrowserAction(WebExtension ext, GeckoSession session, WebExtension.Action action) {
@@ -167,6 +168,9 @@ final class GeckoExtensionActions implements WebExtension.ActionDelegate {
                     pendingUntil = SystemClock.elapsedRealtime() + 5000;
                     pendingAction = action;
                     long serial = ++requestSerial;
+                    String key = ids.get(index) + types.get(index);
+                    event(overrides.containsKey(key) ? (defaults.containsKey(key)
+                            ? Event.PICK_SESSION_MERGED : Event.PICK_SESSION) : Event.PICK_RUNTIME);
                     event(Event.CLICK_DISPATCH);
                     handler.postDelayed(() -> {
                         if (serial == requestSerial && pendingId != null) {
