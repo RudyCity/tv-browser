@@ -28,6 +28,31 @@ class BuildPolicyTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "Linux x86-64"):
                 build_native.require_resources(Path("not-created") / "build")
 
+    def test_unreviewed_recipe_cannot_write_or_run_upstream(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            workspace = Path(tmp) / "never-created"
+            output = Path(tmp) / "never-created-output"
+            with patch.object(build_native, "run") as run, patch.object(build_native, "require_resources") as resources:
+                with self.assertRaisesRegex(RuntimeError, "independent browser extension security"):
+                    build_native.do_build(workspace, output, build_native.locked())
+                run.assert_not_called()
+                resources.assert_not_called()
+            self.assertFalse(workspace.exists())
+            self.assertFalse(output.exists())
+
+    def test_preflight_aggregates_wsl_and_capacity_stop_reasons(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            workspace = Path(tmp) / "not-created"
+            with patch.object(build_native.platform, "system", return_value="Linux"), \
+                 patch.object(build_native.platform, "machine", return_value="x86_64"), \
+                 patch.object(build_native.platform, "release", return_value="microsoft-standard-WSL2"), \
+                 patch.object(build_native.shutil, "which", return_value=None), \
+                 patch.object(build_native.shutil, "disk_usage", return_value=SimpleNamespace(free=82 * 1024 ** 3)):
+                issues = build_native.preflight_blockers(workspace)
+            for message in ["WSL sparse disk", "120 GiB", "git and JDK keytool"]:
+                self.assertTrue(any(message in issue for issue in issues), issues)
+            self.assertFalse(workspace.exists())
+
     def test_missing_signature_tool_fails(self):
         with self.assertRaisesRegex(ValueError, "signature verification is mandatory"):
             verify_apk.verify(Path("not-present.apk"), "io.rudycity.tvbrowser.chromium", "aapt", None)

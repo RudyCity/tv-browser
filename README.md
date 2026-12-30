@@ -71,7 +71,7 @@ runtime-wide store. Chrome CRX and the Chrome Web Store are not supported.
 
 ### Native Chromium and Chrome Extensions — separate build route
 
-The new [native Chromium build pipeline](native-chromium/README.md) pins a real
+The source-only [native Chromium build pipeline](native-chromium/README.md) is blocked pending independent source security review; its read-only preflight reports resource blockers and does not download anything. It pins a real
 Chromium/Vanadium/Titanium source revision with Android Chrome Extensions support,
 a locked CRX helper digest, a dedicated Android TV manifest patch and a native
 APK validation gate. The source-only tests run in GitHub Actions; **the huge native

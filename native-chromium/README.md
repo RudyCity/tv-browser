@@ -1,6 +1,6 @@
 # Rudy Browser — Independent Chromium and Chrome Extensions
 
-**Status: source-build pipeline implemented; native APK not yet built or runtime-tested.**
+**Status: source-only; native build is blocked pending independent security and licensing review. No native APK is built or runtime-tested.**
 The existing Rudy Browser APK uses Android System WebView. Chromium builds a
 different APK, NOT an embeddable AAR, so there is no seamless single-APK fallback.
 
@@ -41,7 +41,7 @@ This is not a general Android WebView extension API.
 
 On 2026-12-30 the available Windows/WSL builder has 15 GiB guest RAM (below the
 16 GiB recipe minimum), no GN/autoninja or JDK keytool in Ubuntu, and only
-approximately 123 GiB physical free storage on D: backing a sparse disk. The
+116.2 GiB physical free storage on D: backing a sparse disk (G: 82.3 GiB, C: 39.1 GiB). Host installed RAM is 31.19 GiB; no custom .wslconfig was present. Dot cloud VM has 9.8 GiB RAM, no swap and approximately 60 GiB workspace free. The
 guest-reported virtual free space is not physically provisioned capacity.
 No dedicated native build was started. No trusted Chromium embedder AAR is
 present in the Android project.
@@ -64,13 +64,22 @@ Source-only checks:
     python3 native-chromium/build_native.py --check
     python3 -m unittest discover -s native-chromium/tests -v
 
-Native build in new isolated directory:
+Read-only preflight, no filesystem changes or download:
 
-    python3 native-chromium/build_native.py --workdir /data/chromium-tv-new \
-      --output /data/chromium-tv-artifacts
+    python3 native-chromium/build_native.py --preflight --workdir /data/chromium-tv-new
+
+The presently locked recipe is deliberately blocked before any directory creation,
+download, signing or upstream execution. A pin alone does not establish security
+review. The next safe engineering route is an independently reviewed official
+Chromium baseline on a dedicated Linux x64 machine with practical headroom of
+180–200 GiB actual SSD free and 32 GiB RAM. Official Android docs build a standalone
+public Chromium APK/AAB, not an embedder AAR. Official desktop-Android extension
+core is not the full stable desktop platform, so ordinary mobile Chrome Web Store
+compatibility must be tested rather than promised. No remote build, provisioning or
+source download has been performed.
 
 GitHub Actions workflow chromium-native.yml tests source patches on push.
-The giant native compilation job is **manual only**, and requires a
+The presently gated native compilation job is **manual only**, and requires a
 self-hosted Linux x64 runner labeled chromium-builder. It creates an
 ephemeral debug signing key, never touches production secrets, and does not
 publish a release. It uploads tv-browser-chromium-arm64-debug.apk and

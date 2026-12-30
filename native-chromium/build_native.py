@@ -62,23 +62,49 @@ def patch_args(source, package):
 def run(args, cwd=None, env=None):
     subprocess.run(args, cwd=cwd, env=env, check=True)
 
-def require_resources(workspace):
-    # Do not create directories or run privileged upstream setup before the
-    # host, storage and tool checks pass.
+def preflight_blockers(workspace):
+    """Read-only aggregate; never fetch, create a workspace, or run upstream."""
+    blockers = []
     if platform.system() != "Linux" or platform.machine().lower() not in ("x86_64", "amd64"):
-        raise RuntimeError("Chromium Android requires a dedicated Linux x86-64 builder")
+        blockers.append("Chromium Android requires a dedicated Linux x86-64 builder")
     if not shutil.which("git") or not shutil.which("keytool"):
-        raise RuntimeError("git and JDK keytool are mandatory")
+        blockers.append("git and JDK keytool are mandatory")
     if not workspace.parent.is_dir():
-        raise RuntimeError("Native build parent must already exist on the dedicated builder")
+        blockers.append("Native build parent must already exist on the dedicated builder")
+    else:
+        free = shutil.disk_usage(workspace.parent).free
+        if free < 120 * 1024 ** 3:
+            blockers.append(f"Chromium requires at least 120 GiB free disk on builder; found {free / 1024 ** 3:.1f} GiB")
     if workspace.exists():
-        raise RuntimeError("Refusing existing native build workspace: " + str(workspace))
-    if shutil.disk_usage(workspace.parent).free < 120 * 1024 ** 3:
-        raise RuntimeError("Chromium requires at least 120 GiB free disk on builder")
+        blockers.append("Refusing existing native build workspace: " + str(workspace))
     meminfo = Path("/proc/meminfo")
     match = re.search(r"MemTotal:\s+(\d+) kB", meminfo.read_text()) if meminfo.is_file() else None
     if not match or int(match.group(1)) < 16 * 1024 ** 2:
-        raise RuntimeError("Chromium build requires verified 16 GiB RAM on runner")
+        found = f"{int(match.group(1)) / 1024 ** 2:.1f} GiB" if match else "unknown"
+        blockers.append("Chromium build requires verified 16 GiB RAM on runner; found " + found)
+    if "microsoft" in platform.release().lower() or "wsl" in platform.release().lower():
+        blockers.append("WSL sparse disk free space is not physical backing capacity; use a verified dedicated Linux builder")
+    return blockers
+
+
+def require_resources(workspace):
+    blockers = preflight_blockers(workspace)
+    if blockers:
+        raise RuntimeError("; ".join(blockers))
+
+
+def source_review_blocker(lock):
+    # The only locked recipe currently known contains unreviewed extension
+    # policy changes. A lock hash proves identity, not security acceptance.
+    # Do not add a CLI override or infer approval from the presence of an APK.
+    return ("Pinned Titanium source is not approved for execution/build: "
+            "independent browser extension security and licensing review required "
+            f"({lock['upstream_commit']})")
+
+
+def require_reviewed_source(lock):
+    raise RuntimeError(source_review_blocker(lock))
+
 
 def fetch_pinned(url, digest, target):
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -99,6 +125,7 @@ def fetch_pinned(url, digest, target):
         raise RuntimeError("Pinned Chromium bundled CRX SHA256 MISMATCH")
 
 def do_build(workspace, output, lock):
+    require_reviewed_source(lock)
     require_resources(workspace)
     workspace.mkdir(parents=True)
     upstream = workspace / "titanium"
@@ -175,16 +202,23 @@ def do_build(workspace, output, lock):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--check", action="store_true")
+    parser.add_argument("--preflight", action="store_true", help="Report build blockers without writes or downloads")
     parser.add_argument("--workdir", type=Path)
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     lock = locked()
     if args.check:
-        print("PASS pinned Chromium+Extensions source:", lock["chromium_version"])
+        print("PASS source lock metadata:", lock["chromium_version"])
+        print("NATIVE BUILD BLOCKED:", source_review_blocker(lock))
+    elif args.preflight and args.workdir:
+        blockers = [source_review_blocker(lock)] + preflight_blockers(args.workdir.resolve())
+        for blocker in blockers:
+            print("BLOCKED:", blocker)
+        parser.exit(2)
     elif args.workdir and args.output:
         do_build(args.workdir.resolve(), args.output.resolve(), lock)
     else:
-        parser.error("Use --check or --workdir PATH --output PATH")
+        parser.error("Use --check, --preflight --workdir PATH, or --workdir PATH --output PATH")
 
 if __name__ == "__main__":
     main()
