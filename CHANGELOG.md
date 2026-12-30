@@ -6,6 +6,7 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) dan pe
 ## [0.8.24] - 2026-12-30
 
 ### Changed
+- QA evidence: exact final-guard debug bundle confirmed base startup/cancel, local simulation restart, and separately actual PackageManager partial feature mount and explicit Firefox startup. Temporary QA path logging was removed after comparison. Actual Play delivery and clipboard acceptance remain NO-GO.
 - Debug-only native-only Gecko delivery prototype retains unmodified provider/Java and omni in base, with checksum-locked 39 native libraries confined to the optional feature. Actual base-only startup and consent cancellation passed. Local feature delivery extracted valid binaries but explicit Firefox launch failed in Android linker namespace; exact preinstalled signed splits started Firefox. Renderer is now gated on Android-mounted split rather than extracted simulation files. Distribution remains NO-GO pending full actual delivery and clipboard acceptance.
 
 ## [0.8.23] - 2026-12-30

@@ -87,7 +87,7 @@ Android sandboxes, so credentials and sessions are not silently transferred.
 An experimental **debug-only** Play Feature Delivery prototype is implemented
 using the official [Play Feature Delivery SDK](https://developer.android.com/guide/playcore/feature-delivery/on-demand).
 See [optional Gecko build and acceptance status](docs/GECKO_ON_DEMAND.md).
-The native-only prototype keeps Gecko Java/provider and omni in base; base-only startup now passes. Local optional delivery still fails the Gecko native linker step, while preinstalled mounted Android splits start Firefox. **Do not distribute this prototype**. Existing direct APK variants remain unchanged.
+The native-only prototype keeps Gecko Java/provider and omni in base; base-only startup now passes. Local optional delivery still fails the Gecko native linker step, while actual Android PackageManager partial feature mounting starts Firefox. **Do not distribute this prototype**. Existing direct APK variants remain unchanged.
 
 ## Android target SDK compatibility
 

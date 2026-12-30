@@ -3,6 +3,53 @@
 **NO-GO for distribution.** The opt-in package is an isolated QA experiment,
 not an update to the existing browser or an installable tester for users.
 
+## 0.8.24 final-guard diagnostic
+
+Distribution remains **NO-GO** for actual Play on-demand use. The 0.8.24
+final-guard debug AAB with QA-only native-path logging was rebuilt, signed
+and tested. Its SHA-256 was
+4ce446e62b24715eb45fb04ad303e17664e65de42aaf4a9b2fff07a9626de500.
+88/88 unit tests and the 39-library byte-integrity gate passed. The same
+six signed x86_64 split files (package .ondemandqa, code36) were used for
+both local Feature Delivery simulation and Android package-manager testing.
+All six signatures and 16 KiB ZIP alignment verified; the native feature
+split matches all 13 pinned x86_64 AAR library bytes. The runtime evidence belongs to the exact 0.8.24 diagnostic AAB; temporary QA path logging was removed from tracked source after the comparison.
+
+| Test | Registered package splits | Native paths (app/activity/Gecko classloaders) | Result |
+|---|---|---|---|
+| Initial base only | en, x86_64, xxhdpi configs | all three mozglue/gkcodecs/xul null | WebView active, Firefox optional; cancel left splits unchanged |
+| Local bundletool simulation after consent and cold restart | same three configs, no feature mount | all three libraries resolved in app-private SplitCompat extracted native-libraries directory | installed=true and process cold-start succeeded; final guard does not authorize Gecko from this state. Emulator process vanished while reopening engine chooser; post-restart chooser completion not tested |
+| Native PackageManager partial install on exact same base in fresh owned AVD | feature + feature x86_64 config added, base configs retained | all three libraries resolve from registered feature config APK !/lib/x86_64/ | explicit Firefox selection active; same PID alive and crashhelper, GPU, two Gecko sandboxed tab processes; current PID crash log empty |
+
+The supported Android partial package installation used the equivalent of
+PackageInstaller SessionParams.MODE_INHERIT_EXISTING (ADB install-multiple
+-p for the exact named disposable QA package), adding only the two signed
+feature APKs and retaining the initial base. This verifies actual package
+manager mounting, not a Google Play network download. The partial install
+test ran after restarting the owned read-only emulator once following its
+unexpected exit; no other app/device or user data was affected. Emulator
+was stopped after the observed result.
+
+Pinned native metadata explains the distinction: libxul.so DT_NEEDED
+contains libgkcodecs.so, libnss3.so, liblgpllibs.so and libmozglue.so;
+libgkcodecs.so itself requires libmozglue.so. The three tested libraries
+have no DT_RUNPATH/RPATH entries. Pinned GeckoLoader uses Gecko's class
+loader, then application context loader fallback, and derives
+MOZ_ANDROID_LIBDIR from the resolved libmozglue.so parent. Merely finding
+individual extracted files therefore does not prove dependency namespace
+resolution; the prior local simulation crash showed this. No custom
+preloading, linker flags, provider changes, or remote code were added.
+
+Real Play-based native split mounting, custom-format clipboard, full
+rendering/profile regression and physical ARM64 remain untested. Keep
+the release flag disabled and use the existing separate browser tester
+if needed. The observed base size tradeoff remains approximately
+34.1 MB +75.5 MB optional compressed ARM64 bundletool estimates, not
+measured Play download sizes.
+
+Primary source for the partial installation mode:
+https://developer.android.com/reference/android/content/pm/PackageInstaller.SessionParams
+
 ## 0.8.24 native-only feature follow-up
 
 Still **NO-GO for distribution**. Original GeckoView Java code, manifest
