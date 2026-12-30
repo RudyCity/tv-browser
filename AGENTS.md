@@ -72,6 +72,11 @@ Gunakan referensi berikut sebagai standar rujukan utama untuk pekerjaan UI/UX, f
 - [mobbin.com](https://mobbin.com): Referensi real app flows, UX journeys, onboarding, dan state transitions.
 - Panduan lengkap: skill `curated-design-references` (`C:\Users\USER\.gemini\config\skills\curated-design-references\SKILL.md`).
 
+## Firefox extension ownership (0.8.21)
+- Route by renderer capability before choosing Compose/native presentation: real Firefox WebExtensions must never be represented by WebView script toggles.
+- Only the active normal Gecko tab may manage the runtime-wide add-on store and own its permission prompt delegate. Reject stale dialog actions, deny incomplete prompts on tab switch/activity pause, and leave private mode unchanged.
+- Keep direct HTTPS XPI source validation and Mozilla signature/permission prompts. Test only the bundled harmless fixture on owned offline devices; never claim Chrome CRX/Web Store support.
+
 ## Profile ownership (0.8.19)
 - Preserve the original `tv_browser` preference file and existing renderer storage; never read, clone or migrate authentication cookies between profiles.
 - Named profiles require actual WebView `MULTI_PROFILE` support and bind before any renderer access. Every popup and cookie/storage operation must use the owning profile; no shared-engine fallback.

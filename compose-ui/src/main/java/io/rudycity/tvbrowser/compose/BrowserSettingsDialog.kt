@@ -194,7 +194,8 @@ internal fun BrowserSettingsDialog(
         ) {
             SettingsNavRow(
                 title = "Manage Extensions",
-                subtitle = "${state.extensionCount} add-ons configured",
+                subtitle = if (state.activeEngineName == "Firefox GeckoView")
+                    "Installed Firefox WebExtensions" else "${state.extensionCount} add-ons configured",
                 icon = { RudyIcons.Extension(size = 18.dp, tint = palette.accent) },
                 onClick = {
                     onDismiss()

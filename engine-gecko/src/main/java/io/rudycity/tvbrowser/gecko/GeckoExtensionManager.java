@@ -27,6 +27,8 @@ final class GeckoExtensionManager implements BrowserExtensions {
     private static final String BUILTIN_ID = "rudy-page-marker@rudycity.browser";
     private final Activity activity;
     private final WebExtensionController controller;
+    private final WebExtensionController.PromptDelegate promptDelegate;
+    private boolean active;
     private boolean destroyed;
     private AlertDialog pendingPrompt;
 
@@ -35,7 +37,7 @@ final class GeckoExtensionManager implements BrowserExtensions {
         controller = runtime.getWebExtensionController();
         // Every remotely installed XPI's required permissions, origin and data-collection
         // declarations need actual human consent. Denial is always the default.
-        controller.setPromptDelegate(new WebExtensionController.PromptDelegate() {
+        promptDelegate = new WebExtensionController.PromptDelegate() {
             @Override public GeckoResult<WebExtension.PermissionPromptResponse> onInstallPromptRequest(
                     WebExtension extension, String[] permissions, String[] origins,
                     String[] dataCollectionPermissions) {
@@ -63,7 +65,22 @@ final class GeckoExtensionManager implements BrowserExtensions {
                 return promptPermission("Approve Firefox extension update?",
                         extension, permissions, origins, dataCollectionPermissions);
             }
-        });
+        };
+    }
+
+    /** The Gecko store is runtime-wide. Only the current normal tab owns prompts. */
+    void activate() {
+        if (destroyed || active) return;
+        active = true;
+        controller.setPromptDelegate(promptDelegate);
+    }
+
+    void deactivate() {
+        if (!active) return;
+        active = false;
+        if (pendingPrompt != null) pendingPrompt.dismiss();
+        pendingPrompt = null;
+        controller.setPromptDelegate(null);
     }
 
     private static String extensionTitle(WebExtension extension) {
@@ -90,7 +107,7 @@ final class GeckoExtensionManager implements BrowserExtensions {
     private void promptUser(String title, String message, Decision decision) {
         final AtomicBoolean resolved = new AtomicBoolean(false);
         activity.runOnUiThread(() -> {
-            if (destroyed || activity.isFinishing() || pendingPrompt != null) {
+            if (destroyed || !active || activity.isFinishing() || pendingPrompt != null) {
                 decision.complete(false);
                 return;
             }
@@ -129,12 +146,12 @@ final class GeckoExtensionManager implements BrowserExtensions {
 
     private void report(ActionCallback callback, boolean ok, String message) {
         activity.runOnUiThread(() -> {
-            if (!destroyed && !activity.isFinishing()) callback.onResult(ok, message);
+            if (!destroyed && active && !activity.isFinishing()) callback.onResult(ok, message);
         });
     }
 
     @Override public void listAddons(ListCallback callback) {
-        if (destroyed) return;
+        if (destroyed || !active) return;
         controller.list().accept(installed -> {
             List<AddonInfo> output = new ArrayList<>();
             for (WebExtension ext : installed) {
@@ -145,16 +162,16 @@ final class GeckoExtensionManager implements BrowserExtensions {
                         Arrays.toString(meta.requiredOrigins), meta.enabled, ext.isBuiltIn));
             }
             activity.runOnUiThread(() -> {
-                if (!destroyed && !activity.isFinishing()) callback.onResult(output, null);
+                if (!destroyed && active && !activity.isFinishing()) callback.onResult(output, null);
             });
         }, error -> activity.runOnUiThread(() -> {
-            if (!destroyed && !activity.isFinishing())
+            if (!destroyed && active && !activity.isFinishing())
                 callback.onResult(new ArrayList<>(), "Unable to list Firefox extensions");
         }));
     }
 
     @Override public void installBundledTestAddon(ActionCallback callback) {
-        if (destroyed) return;
+        if (destroyed || !active) return;
         // Only an original, no-privilege extension shipped in this APK, scoped to example.com.
         controller.ensureBuiltIn(BUILTIN_URI, BUILTIN_ID).accept(
                 addon -> report(callback, true, "Installed " + addon.id),
@@ -177,7 +194,7 @@ final class GeckoExtensionManager implements BrowserExtensions {
     }
 
     @Override public void installSignedXpi(String httpsUrl, ActionCallback callback) {
-        if (destroyed) return;
+        if (destroyed || !active) return;
         if (!validSignedXpiUrl(httpsUrl)) {
             report(callback, false, "A valid direct HTTPS URL ending in .xpi is required");
             return;
@@ -190,8 +207,9 @@ final class GeckoExtensionManager implements BrowserExtensions {
 
     @Override public void setAddonEnabled(String id, boolean enabled,
                                            ActionCallback callback) {
-        if (destroyed) return;
+        if (destroyed || !active) return;
         controller.list().accept(installed -> {
+            if (destroyed || !active) return;
             for (WebExtension ext : installed) {
                 if (!ext.id.equals(id)) continue;
                 GeckoResult<WebExtension> request = enabled
@@ -207,8 +225,9 @@ final class GeckoExtensionManager implements BrowserExtensions {
     }
 
     @Override public void uninstallAddon(String id, ActionCallback callback) {
-        if (destroyed) return;
+        if (destroyed || !active) return;
         controller.list().accept(installed -> {
+            if (destroyed || !active) return;
             for (WebExtension ext : installed) {
                 if (!ext.id.equals(id)) continue;
                 controller.uninstall(ext).accept(ignored ->
@@ -222,10 +241,7 @@ final class GeckoExtensionManager implements BrowserExtensions {
 
     void destroy() {
         if (destroyed) return;
-        // Fail closed and avoid leaking a prompt UI across Activity recreation.
-        if (pendingPrompt != null) pendingPrompt.dismiss();
-        pendingPrompt = null;
-        controller.setPromptDelegate(null);
+        deactivate();
         destroyed = true;
     }
 }

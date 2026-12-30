@@ -1,10 +1,10 @@
 # Rudy Browser — Android phone, tablet and TV browser
 
-## Development 0.8.20 Beta: browser profiles, touch gestures and TV remote navigation
+## Development 0.8.21 Beta: browser profiles, touch gestures and TV remote navigation
 
 [Rudy Browser 0.8.5 Beta](https://github.com/RudyCity/tv-browser) incorporates the overhauled Rudy Design System v2, modern edge-to-edge system bar insets (`.navigationBarsPadding()`), dynamic segmented Tab Manager, Unsplash-powered custom Home atmosphere with Speed Dial, and modernized dialogs.
 
-VersionName 0.8.20 / versionCode 32; no native Chromium AAR is bundled. Every change is recorded in [CHANGELOG.md](CHANGELOG.md).
+VersionName 0.8.21 / versionCode 33; no native Chromium AAR is bundled. Every change is recorded in [CHANGELOG.md](CHANGELOG.md).
 
 The redesigned chrome prioritizes webpage space, uses responsive TV controls with visible focus, and keeps tab selection and closing distinct. Compact layouts disclose secondary actions through the existing menu; the updated shell and menu copy support English and Indonesian. The existing customized home choices remain stored locally. Native build and physical input verification are pending.
 
@@ -54,6 +54,16 @@ There are three independently installable Android paths: **legacy System WebView
 real Firefox rendering engine and Firefox WebExtensions; no Chromium AAR or
 Chrome Web Store runtime is bundled. The Gecko flavor is a debug preview,
 not an approved production release.
+
+### Firefox WebExtensions
+
+On the Gecko tester, use normal Firefox GeckoView mode → browser menu →
+Extensions & add-ons. Mozilla's native add-on manager takes priority over
+the Compose WebView add-on panel. It lists installed add-ons, provides explicit
+enable/disable and confirmed uninstall, and supports a local bundled test
+extension or a trusted direct HTTPS .xpi with Mozilla signature validation
+and separate required-permission approval. A private tab cannot manage the
+runtime-wide store. Chrome CRX and the Chrome Web Store are not supported.
 
 ### Native Chromium and Chrome Extensions — separate build route
 

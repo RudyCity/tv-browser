@@ -617,10 +617,16 @@ public final class GeckoEngine implements BrowserEngine, BrowserExtensions {
     @Override public void exitFullscreen() {
         if (!destroyed) session.exitFullScreen();
     }
-    @Override public void onResume() { if (!destroyed) session.setActive(true); }
+    @Override public void onResume() {
+        if (!destroyed) {
+            session.setActive(true);
+            if (!privateMode) extensions.activate();
+        }
+    }
     @Override public void onPause() {
         // A permission dialog must not outlive its visible tab or app window.
         if (sitePermissionDialog != null) sitePermissionDialog.dismiss();
+        extensions.deactivate();
         if (!destroyed) session.setActive(false);
     }
     @Override public void destroy() {

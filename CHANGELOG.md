@@ -3,6 +3,15 @@
 Semua perubahan penting pada proyek ini dicatat di file ini.
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) dan penomoran mengikuti [Semantic Versioning](https://semver.org/).
 
+## [0.8.21] - 2026-12-30
+
+### Fixed
+- Firefox GeckoView exposes its actual WebExtensions manager on both Compose and native browser menus, instead of showing the built-in WebView-only tools. Explicit source/permission, installation and uninstall confirmations remain in place.
+- Runtime-wide Firefox extension prompt ownership follows the active normal Gecko tab; switching or dismissing pending prompts fails closed. Private tabs and stale dialogs cannot alter the installed add-on store. Direct HTTPS .xpi input rejects credentials and fragments before requesting a source review.
+
+### Changed
+- Android 0.8.21 / versionCode 33; package identities and signing unchanged.
+
 ## [0.8.20] - 2026-12-30
 
 ### Fixed

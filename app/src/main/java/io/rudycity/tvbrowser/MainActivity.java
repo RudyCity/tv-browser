@@ -1943,6 +1943,16 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void showExtensions() {
+        // Renderer capability must win over presentation. Compose is a UI shell,
+        // not a WebExtension provider.
+        if (engine instanceof BrowserExtensions) {
+            if (activeTab == null || activeTab.privateMode) {
+                toast("Manage Firefox extensions from a normal Firefox tab");
+                return;
+            }
+            showRealFirefoxExtensions((BrowserExtensions) engine);
+            return;
+        }
         if (composeChrome != null) {
             String currentUrl = engine == null ? null : engine.currentUrl();
             final String host = ExtensionPolicy.host(currentUrl);
@@ -1996,17 +2006,20 @@ public final class MainActivity extends ComponentActivity {
                 return;
             }
         }
-        if (engine instanceof BrowserExtensions) {
-            showRealFirefoxExtensions((BrowserExtensions) engine);
-            return;
-        }
         new ExtensionUi(this, prefs, engine).show();
+    }
+
+    /** Firefox's add-on store is runtime-wide, not a toggle on a private tab. */
+    private boolean activeFirefoxProvider(BrowserExtensions provider) {
+        return engine == provider && activeTab != null && !activeTab.privateMode
+                && !activityPaused && !isFinishing() && !isDestroyed();
     }
 
     /** Actual Mozilla-installed addons, never the WebView add-on/scriptlet UI. */
     private void showRealFirefoxExtensions(final BrowserExtensions provider) {
+        if (!activeFirefoxProvider(provider)) return;
         provider.listAddons((addons, error) -> {
-            if (engine != provider || isFinishing()) return;
+            if (!activeFirefoxProvider(provider)) return;
             if (error != null) { toast(error); return; }
             final String[] choices = new String[addons.size() + 2];
             for (int i = 0; i < addons.size(); i++) {
@@ -2020,7 +2033,7 @@ public final class MainActivity extends ComponentActivity {
                     RudyDialogUi.builder(this)
                             .setTitle("Firefox WebExtensions")
                             .setItems(choices, (dialog, choice) -> {
-                                if (engine != provider) return;
+                                if (!activeFirefoxProvider(provider)) return;
                                 if (choice < addons.size()) {
                                     showFirefoxAddonDetail(provider, addons.get(choice));
                                 } else if (choice == addons.size()) {
@@ -2031,11 +2044,14 @@ public final class MainActivity extends ComponentActivity {
                                                             "WebExtension. It only marks https://example.com " +
                                                             "for testing and requests no privileged APIs.")
                                                     .setNegativeButton("Cancel", null)
-                                                    .setPositiveButton("Install", (ignored, which) ->
-                                                            provider.installBundledTestAddon((ok, msg) -> {
-                                                                toast(msg);
-                                                                if (engine == provider) showRealFirefoxExtensions(provider);
-                                                            })).create());
+                                                    .setPositiveButton("Install", (ignored, which) -> {
+                                                        if (!activeFirefoxProvider(provider)) return;
+                                                        provider.installBundledTestAddon((ok, msg) -> {
+                                                            if (!activeFirefoxProvider(provider)) return;
+                                                            toast(msg);
+                                                            showRealFirefoxExtensions(provider);
+                                                        });
+                                                    }).create());
                                 } else {
                                     promptSignedFirefoxXpi(provider);
                                 }
@@ -2046,6 +2062,7 @@ public final class MainActivity extends ComponentActivity {
 
     private void showFirefoxAddonDetail(final BrowserExtensions provider,
                                          final BrowserExtensions.AddonInfo addon) {
+        if (!activeFirefoxProvider(provider)) return;
         String detail = "ID: " + addon.id + "\nVersion: " + addon.version +
                 "\nStatus: " + (addon.enabled ? "Enabled" : "Disabled") +
                 "\nAPI permissions: " + addon.requiredPermissions +
@@ -2055,26 +2072,35 @@ public final class MainActivity extends ComponentActivity {
                 RudyDialogUi.builder(this).setTitle(addon.name)
                         .setMessage(detail)
                         .setNegativeButton("Back", (ignored, which) -> showRealFirefoxExtensions(provider))
-                        .setNeutralButton("Uninstall", (ignored, which) ->
-                                RudyDialogUi.showStyled(
+                        .setNeutralButton("Uninstall", (ignored, which) -> {
+                            if (!activeFirefoxProvider(provider)) return;
+                            RudyDialogUi.showStyled(
                                         RudyDialogUi.builder(this)
                                                 .setTitle("Uninstall Firefox extension?")
                                                 .setMessage(addon.name + "\n" + addon.id +
                                                         "\nThis also deletes extension-specific data.")
                                                 .setNegativeButton("Cancel", null)
-                                                .setPositiveButton("Uninstall", (x, y) ->
-                                                        provider.uninstallAddon(addon.id, (ok, msg) -> {
-                                                            toast(msg);
-                                                            if (engine == provider) showRealFirefoxExtensions(provider);
-                                                        })).create()))
-                        .setPositiveButton(addon.enabled ? "Disable" : "Enable", (ignored, which) ->
-                                provider.setAddonEnabled(addon.id, !addon.enabled, (ok, msg) -> {
-                                    toast(msg);
-                                    if (engine == provider) showRealFirefoxExtensions(provider);
-                                })).create());
+                                                .setPositiveButton("Uninstall", (x, y) -> {
+                                                    if (!activeFirefoxProvider(provider)) return;
+                                                    provider.uninstallAddon(addon.id, (ok, msg) -> {
+                                                        if (!activeFirefoxProvider(provider)) return;
+                                                        toast(msg);
+                                                        showRealFirefoxExtensions(provider);
+                                                    });
+                                                }).create());
+                        })
+                        .setPositiveButton(addon.enabled ? "Disable" : "Enable", (ignored, which) -> {
+                            if (!activeFirefoxProvider(provider)) return;
+                            provider.setAddonEnabled(addon.id, !addon.enabled, (ok, msg) -> {
+                                if (!activeFirefoxProvider(provider)) return;
+                                toast(msg);
+                                showRealFirefoxExtensions(provider);
+                            });
+                        }).create());
     }
 
     private void promptSignedFirefoxXpi(final BrowserExtensions provider) {
+        if (!activeFirefoxProvider(provider)) return;
         final EditText url = new EditText(this);
         int pad = dp(12);
         url.setPadding(pad, pad, pad, pad);
@@ -2094,13 +2120,21 @@ public final class MainActivity extends ComponentActivity {
                         .setView(url)
                         .setNegativeButton("Cancel", null)
                         .setPositiveButton("Review source", (ignored, which) -> {
+                            if (!activeFirefoxProvider(provider)) return;
                             final String value = url.getText().toString().trim();
                             if (value.length() > 2048) { toast("Extension URL is too long"); return; }
-                            Uri uri = Uri.parse(value);
-                            final String host = uri.getHost();
-                            if (!"https".equalsIgnoreCase(uri.getScheme()) ||
-                                    host == null || uri.getPath() == null ||
-                                    !uri.getPath().toLowerCase(java.util.Locale.ROOT).endsWith(".xpi")) {
+                            final String host;
+                            try {
+                                java.net.URI uri = new java.net.URI(value);
+                                host = uri.getHost();
+                                if (!"https".equalsIgnoreCase(uri.getScheme()) ||
+                                        host == null || host.isEmpty() || uri.getRawUserInfo() != null ||
+                                        uri.getFragment() != null || uri.getPath() == null ||
+                                        !uri.getPath().toLowerCase(java.util.Locale.ROOT).endsWith(".xpi")) {
+                                    toast("Direct HTTPS .xpi URL required");
+                                    return;
+                                }
+                            } catch (java.net.URISyntaxException invalid) {
                                 toast("Direct HTTPS .xpi URL required");
                                 return;
                             }
@@ -2110,11 +2144,14 @@ public final class MainActivity extends ComponentActivity {
                                             .setMessage("Domain: " + host + "\nFull URL: " + value +
                                                     "\n\nOnly install from a publisher you trust.")
                                             .setNegativeButton("Cancel", null)
-                                            .setPositiveButton("Continue", (x, y) ->
-                                                    provider.installSignedXpi(value, (ok, msg) -> {
-                                                        toast(msg);
-                                                        if (engine == provider) showRealFirefoxExtensions(provider);
-                                                    })).create());
+                                            .setPositiveButton("Continue", (x, y) -> {
+                                                if (!activeFirefoxProvider(provider)) return;
+                                                provider.installSignedXpi(value, (ok, msg) -> {
+                                                    if (!activeFirefoxProvider(provider)) return;
+                                                    toast(msg);
+                                                    showRealFirefoxExtensions(provider);
+                                                });
+                                            }).create());
                         }).create());
     }
 
