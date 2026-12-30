@@ -97,3 +97,8 @@ Gunakan referensi berikut sebagai standar rujukan utama untuk pekerjaan UI/UX, f
 - 0.8.24 native-only follow-up: provider/Java/omni stay unmodified in base; 39 SHA-verified native libs remain feature-only. Local SplitCompat extraction is NOT a platform-mounted split. Require actual mount + loader availability and never bypass the native linker or alter clipboard security. Base startup and preinstalled split startup do not prove real Play on-demand delivery.
 
 - 0.8.24 final-guard native path diagnostic: preserve exact tested QA AAB/split identities, compare registered splitSourceDirs and classloader native paths; local simulation resolves extracted app-private files, platform partial mount resolves signed split APK entries. Temporary QA path logging must not ship; no arbitrary library preload or linker bypass. Partial PM mount is not real Play on-demand acceptance.
+
+## Local MCP ownership (0.8.29)
+- The prototype is default-off, foreground modal only, loopback-bound and authenticated with an ephemeral per-session bearer. Stop on panel closure, Activity pause and destroy; revoke one-shot shares on navigation or tab switching.
+- Never expose a remote listener, tunnel, browser automation, credentials, cookies, arbitrary DOM/JS, account data or cross-app actions. The read-only example-origin fixture is deliberately allowlisted; widening it requires a separate public-visibility and consent/security review.
+- Verify JSON-RPC/MCP contracts and negative auth/Host/Origin tests on actual local sockets in host and Android instrumentation; distinguish live UI share, physical device and actual MCP client pairing from synthetic fixtures. No secrets in logs or screenshots.

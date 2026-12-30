@@ -115,6 +115,7 @@ public final class MainActivity extends ComponentActivity {
     private final FullscreenSession<View> customFullscreen = new FullscreenSession<>();
     private FullscreenWindowState fullscreenWindow;
     private boolean activityPaused;
+    private final LocalMcpPanel localMcp = new LocalMcpPanel();
     private int recoveryAttempts;
     private AlertDialog popupDialog;
     private AlertDialog downloadDialog;
@@ -953,7 +954,10 @@ public final class MainActivity extends ComponentActivity {
                 tab.loading = true;
                 tab.progress = 5;
                 persistTabs();
-                if (active()) rendererEvents.onPageStarted(url);
+                if (active()) {
+                    localMcp.clearShare();
+                    rendererEvents.onPageStarted(url);
+                }
             }
             @Override public void onPageFinished(String url, String title) {
                 if (!tabs.contains(tab)) return;
@@ -1074,6 +1078,7 @@ public final class MainActivity extends ComponentActivity {
             previous.home = homeRequested;
             previous.loading = pageLoading;
             previous.progress = pageProgress;
+            localMcp.clearShare();
             previous.browser.onPause();
             previous.browser.view().setVisibility(View.GONE);
         }
@@ -1125,6 +1130,7 @@ public final class MainActivity extends ComponentActivity {
             activeTab.home = homeRequested;
             activeTab.loading = pageLoading;
             activeTab.progress = pageProgress;
+            localMcp.clearShare();
             activeTab.browser.onPause();
             activeTab.browser.view().setVisibility(View.GONE);
         }
@@ -2295,7 +2301,8 @@ public final class MainActivity extends ComponentActivity {
                 getString(R.string.chrome_find),
                 getString(R.string.chrome_about),
                 getString(R.string.chrome_settings),
-                getString(R.string.profile_menu, profiles.active().name)
+                getString(R.string.profile_menu, profiles.active().name),
+                "Local MCP"
         };
         final DialogInterface.OnClickListener selection = new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface dialog, int which) {
@@ -2314,6 +2321,7 @@ public final class MainActivity extends ComponentActivity {
                             case 10: showAboutDialog(); break;
                             case 11: showSettingsDialog(); break;
                             case 12: showProfileManager(); break;
+                            case 13: showLocalMcp(); break;
                         }
                     }
                 };
@@ -2444,6 +2452,7 @@ public final class MainActivity extends ComponentActivity {
             BrowserChrome.ToolsState state = buildToolsState();
             if (composeChrome.showToolsManager(state, new BrowserChrome.ToolsHandler() {
                 @Override public void onManageProfiles() { showProfileManager(); }
+                @Override public void onLocalMcp() { showLocalMcp(); }
                 @Override public void onZoomIn() {
                     if (engine != null) engine.zoomIn();
                 }
@@ -2535,7 +2544,8 @@ public final class MainActivity extends ComponentActivity {
                 "Memory and inactive tabs",
                 prefs.getBoolean(DARK_THEME, true) ?
                         "Modern touch theme: DARK" : "Modern touch theme: LIGHT",
-                getString(R.string.profile_menu, profiles.active().name)
+                getString(R.string.profile_menu, profiles.active().name),
+                "Local MCP"
         };
         final DialogInterface.OnClickListener selection = new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface dialog, int which) {
@@ -2567,6 +2577,7 @@ public final class MainActivity extends ComponentActivity {
                                 break;
                             case 14: showMemoryAndTabs(); break;
                             case 16: showProfileManager(); break;
+                            case 17: showLocalMcp(); break;
                             case 15:
                                 boolean dark = !prefs.getBoolean(DARK_THEME, true);
                                 prefs.edit().putBoolean(DARK_THEME, dark).apply();
@@ -2599,6 +2610,16 @@ public final class MainActivity extends ComponentActivity {
                                     showMenu();
                                 }
                             }).create());
+        }
+    }
+
+    private void showLocalMcp() {
+        if (!activityPaused) {
+            localMcp.show(this, () -> {
+                if (activityPaused || activeTab == null || activeTab.privateMode || homeRequested
+                        || engine == null || pageLoading) return null;
+                return LocalMcpProtocol.reviewableOrigin(engine.currentUrl());
+            });
         }
     }
 
@@ -3241,6 +3262,7 @@ public final class MainActivity extends ComponentActivity {
 
     @Override protected void onPause() {
         activityPaused = true;
+        localMcp.stop();
         updateEdgeGestures();
         hideFullscreen();
         if (engine != null) engine.onPause();
@@ -3253,6 +3275,7 @@ public final class MainActivity extends ComponentActivity {
         if (engine != null) engine.onResume();
     }
     @Override protected void onDestroy() {
+        localMcp.stop();
         engineDelivery.dispose();
         if (popupDialog != null) popupDialog.dismiss();
         if (downloadDialog != null) downloadDialog.dismiss();

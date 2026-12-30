@@ -264,6 +264,7 @@ public interface BrowserChrome {
 
     interface ToolsHandler {
         default void onManageProfiles() {}
+        default void onLocalMcp() {}
         void onZoomIn();
         void onZoomOut();
         void onScrollDown();

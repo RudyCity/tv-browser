@@ -8,6 +8,12 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) dan pe
 ### Changed
 - Native Chromium build tooling: a read-only aggregate host preflight now reports physical-resource uncertainty under WSL; the unreviewed pinned third-party recipe stops before downloads or upstream execution. Existing Android WebView/Gecko APKs and version 0.8.25 remain unchanged.
 
+## [0.8.29] - 2026-12-31
+
+### Added
+- Local MCP prototype: an opt-in foreground panel exposes authenticated read-only browser health and a one-use, explicitly approved HTTPS example-domain origin. Loopback-only transport uses JSON-RPC/MCP 2025-06-18; no web-page extraction, remote listener, navigation automation, cookies, history, private tabs, or model keys. Closing the panel, pausing the activity or stopping the session revokes access; switching or navigating clears the share.
+- Added real local socket tests for initialization, tool schemas, single-use consent, stop, bearer rejection and Host/Origin guards. 96/96 host tests and 3/3 Android 15 x86_64 instrumentation tests passed on local sockets. Actual UI start/stop, Home share denial and pause-to-Home revocation passed. Live positive share and physical Oppo acceptance are not tested. Existing 0.8.28 extension behavior is unchanged.
+
 ## [0.8.28] - 2026-12-30
 
 ### Fixed

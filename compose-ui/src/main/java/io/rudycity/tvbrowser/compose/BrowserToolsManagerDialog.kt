@@ -55,6 +55,17 @@ internal fun BrowserToolsManagerDialog(
             }
         )
 
+        ControlTile(
+            modifier = Modifier.fillMaxWidth(),
+            title = "Local MCP",
+            subtitle = "Review local sharing and connection",
+            icon = { RudyIcons.Tools(size = 20.dp, tint = palette.accent) },
+            onClick = {
+                onDismiss()
+                handler.onLocalMcp()
+            }
+        )
+
         // Section 1: Page Control Center
         SectionTitle("PAGE & VIEWPORT")
 
