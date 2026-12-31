@@ -8,6 +8,13 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) dan pe
 ### Changed
 - Native Chromium build tooling: a read-only aggregate host preflight now reports physical-resource uncertainty under WSL; the unreviewed pinned third-party recipe stops before downloads or upstream execution. Existing Android WebView/Gecko APKs and version 0.8.25 remain unchanged.
 
+## [0.8.36] - 2026-12-31
+
+### Changed
+- Edge swipe handles (`app/src/main/java/io/rudycity/tvbrowser/BrowserEdgeSwipeView.java`): the left/right edge rails for previous/next page now draw a slate pill tab with a chevron (back on the left rail, forward on the right rail) instead of a plain vertical line. The pill grows and fills with the accent color as the drag approaches the 64dp commit threshold, peeks flush to the page edge at commit, and settles back on release or cancel. Reason: a bare 3dp line did not read as a swipe target or show how far the gesture still had to travel; the rail stays browser-owned (never an overlay on the renderer) and the gesture policy, thresholds, system-gutter handling, and accessibility equivalents are unchanged.
+
+Android versionCode 48.
+
 ## [0.8.35] - 2026-12-31
 
 ### Fixed
