@@ -3,16 +3,19 @@
 Rudy Browser currently has two different device compatibility goals:
 
 - `legacy`: Android 4.4+ / older TVs, where some local firmware pages may use
-  HTTP. The app intentionally keeps cleartext available and warns about plain
-  HTTP popups/downloads. **This build is less secure by design.**
+  HTTP. The app intentionally keeps cleartext available for page navigation
+  and warns about plain HTTP popups and navigations. Downloads still require
+  HTTPS in every build, legacy included (`BrowserNetworkPolicy.blocksCleartextDownload`).
+  **This build is less secure by design.**
 - `preview`: API 21+ Compose user interface; unencrypted HTTP connections are
   disallowed. Modern Chromium (if ever embedded) uses the same policy.
 
 The policy is applied at multiple layers:
 
 1. Android application manifest uses per-flavor `usesCleartextTraffic`.
-2. The UI refuses direct http:// input, web-intent links, insecure popup
-   approval and HTTP downloads in modern builds.
+2. The UI refuses direct http:// input, web-intent links and insecure popup
+   approval in modern builds, refuses HTTP downloads in every build, and
+   warns on plain-HTTP navigation in the legacy build.
 3. WebView rejects new HTTP page navigation and HTTP redirects; request
    interception returns an empty response for an HTTP main frame, even on old
    API 21–25 devices where manifest enforcement is not reliable.

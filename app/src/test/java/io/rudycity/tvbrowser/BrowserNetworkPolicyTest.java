@@ -23,4 +23,18 @@ public final class BrowserNetworkPolicyTest {
     @Test public void legacyPreservesOldTvHttpCompatibility() {
         assertFalse(BrowserNetworkPolicy.blocksCleartext("http://old-tv.local/", true));
     }
+
+    @Test public void downloadsAlwaysRequireHttps() {
+        assertTrue(BrowserNetworkPolicy.blocksCleartextDownload("http://old-tv.local/file.apk"));
+        assertTrue(BrowserNetworkPolicy.blocksCleartextDownload("http://example.com/file.zip"));
+        assertFalse(BrowserNetworkPolicy.blocksCleartextDownload("https://example.com/file.zip"));
+        assertFalse(BrowserNetworkPolicy.blocksCleartextDownload(null));
+    }
+
+    @Test public void plainHttpDetectionIsSchemeBased() {
+        assertTrue(BrowserNetworkPolicy.isPlainHttp(" HTTP://example.com/"));
+        assertFalse(BrowserNetworkPolicy.isPlainHttp("https://example.com/"));
+        assertFalse(BrowserNetworkPolicy.isPlainHttp("about:blank"));
+        assertFalse(BrowserNetworkPolicy.isPlainHttp(null));
+    }
 }

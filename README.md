@@ -1,10 +1,10 @@
 # Rudy Browser — Android phone, tablet and TV browser
 
-## Development 0.8.31 Beta: Local MCP prototype, Firefox popup actions, browser profiles, touch gestures and TV remote navigation
+## Development 0.8.32 Beta: Local MCP prototype, Firefox popup actions, browser profiles, touch gestures and TV remote navigation
 
 [Rudy Browser 0.8.5 Beta](https://github.com/RudyCity/tv-browser) incorporates the overhauled Rudy Design System v2, modern edge-to-edge system bar insets (`.navigationBarsPadding()`), dynamic segmented Tab Manager, Unsplash-powered custom Home atmosphere with Speed Dial, and modernized dialogs.
 
-VersionName 0.8.31 / versionCode 43; no native Chromium AAR is bundled. Every change is recorded in [CHANGELOG.md](CHANGELOG.md).
+VersionName 0.8.32 / versionCode 44; no native Chromium AAR is bundled. Every change is recorded in [CHANGELOG.md](CHANGELOG.md).
 
 The redesigned chrome prioritizes webpage space, uses responsive TV controls with visible focus, and keeps tab selection and closing distinct. Compact layouts disclose secondary actions through the existing menu; the updated shell and menu copy support English and Indonesian. The existing customized home choices remain stored locally. Native build and physical input verification are pending.
 
@@ -129,7 +129,8 @@ popups and downloads; the manifest declares `usesCleartextTraffic=false`.
 For older Android versions where WebView does not reliably honor this flag,
 the Java browser controller also checks URL schemes, WebView main-frame
 navigation and resource interception. **Legacy** remains explicitly
-HTTP-compatible for old TV firmware; use HTTPS whenever available.
+HTTP-compatible for old TV firmware; use HTTPS whenever available. Even in
+Legacy, downloads over HTTP are blocked and plain-HTTP navigations warn.
 This is a security milestone, not a completed release/security certification.
 See [network security decisions](docs/NETWORK_SECURITY.md).
 

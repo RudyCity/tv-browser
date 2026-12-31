@@ -102,7 +102,12 @@ public final class EngineFactory {
             } catch (ClassNotFoundException unavailable) {
                 // Gecko binary deliberately absent from legacy and Preview APKs.
             } catch (ReflectiveOperationException | LinkageError | RuntimeException unavailable) {
-                Log.e(TAG, "Gecko provider failed; using System WebView", unavailable);
+                Log.e(TAG, "Gecko provider failed to start", unavailable);
+                if (EnginePolicy.GECKO.equals(safePreference)) {
+                    // An explicit Gecko choice must never silently become a different
+                    // renderer with a different cookie jar and permission model.
+                    throw new IllegalStateException("GeckoView failed to start", unavailable);
+                }
                 return new Selection(new WebViewEngine(activity, listener, desktop),
                         "GeckoView failed to start; separate System WebView fallback active", true);
             }
@@ -134,6 +139,9 @@ public final class EngineFactory {
             } catch (ReflectiveOperationException | LinkageError | RuntimeException error) {
                 // Do not expose exception text (may contain URLs); keep a safe reason.
                 Log.e(TAG, "Embedded Chromium initialization failed", error);
+                if (EnginePolicy.CHROMIUM.equals(safePreference)) {
+                    throw new IllegalStateException("Embedded Chromium failed to start", error);
+                }
                 return new Selection(new WebViewEngine(activity, listener, desktop),
                         "Embedded Chromium failed to start; WebView fallback active", true);
             }

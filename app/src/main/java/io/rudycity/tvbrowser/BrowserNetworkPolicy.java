@@ -16,7 +16,12 @@ public final class BrowserNetworkPolicy {
     }
 
     public static boolean blocksCleartext(String url, boolean allowHttp) {
-        if (allowHttp || url == null) return false;
+        if (allowHttp) return false;
+        return isPlainHttp(url);
+    }
+
+    public static boolean isPlainHttp(String url) {
+        if (url == null) return false;
         try {
             URI parsed = new URI(url.trim());
             return "http".equalsIgnoreCase(parsed.getScheme());
@@ -24,5 +29,13 @@ public final class BrowserNetworkPolicy {
             // Malformed URLs are handled by UrlTools.isWebUrl; never bypass its validation.
             return false;
         }
+    }
+
+    /**
+     * Downloads always require HTTPS, including the legacy flavor: a saved
+     * file can be opened later, so substitution risk outlives the page visit.
+     */
+    public static boolean blocksCleartextDownload(String url) {
+        return isPlainHttp(url);
     }
 }

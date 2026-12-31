@@ -912,16 +912,23 @@ public final class MainActivity extends ComponentActivity {
                 status.setText(reason + ": recovery stopped to avoid a crash loop");
                 return;
             }
-            status.setText(reason + ": switching to WebView...");
             String remembered = null;
             try { if (engine != null) remembered = engine.currentUrl(); }
-            catch (RuntimeException ignored) { /* crash recovery still proceeds */ }
+            catch (RuntimeException ignored) { /* the user chooses whether to reopen */ }
             final String url = remembered;
-            engineSlot.post(() -> {
-                // A delayed crash from a closed/switched session may not steal focus.
-                if (activeTab == crashedTab && engine == crashedTab.browser)
-                    selectEngine(EnginePolicy.WEBVIEW, url);
-            });
+            status.setText(reason + ": renderer crashed");
+            RudyDialogUi.showStyled(
+                    RudyDialogUi.builder(MainActivity.this)
+                            .setTitle("Renderer crashed")
+                            .setMessage(reason + ". Reopen this page in System WebView? " +
+                                    "WebView uses separate cookies and history; the crashed " +
+                                    "renderer session is not transferred.")
+                            .setNegativeButton("Stay on crashed tab", null)
+                            .setPositiveButton("Reopen in WebView", (dialog, which) -> {
+                                // A delayed choice from a closed/switched session may not steal focus.
+                                if (activeTab == crashedTab && engine == crashedTab.browser)
+                                    selectEngine(EnginePolicy.WEBVIEW, url);
+                            }).create());
         }
     };
 
@@ -1061,7 +1068,12 @@ public final class MainActivity extends ComponentActivity {
                     : EngineFactory.create(this, preference,
                             prefs.getBoolean(DESKTOP, false), guardedEvents(tab));
         } catch (RuntimeException | LinkageError problem) {
+            String safePreference = EnginePolicy.sanitize(preference);
             status.setText(privateMode ? "Private Gecko tab unavailable on this device"
+                    : EnginePolicy.GECKO.equals(safePreference)
+                    ? "Firefox GeckoView failed to start; choose another engine in Browser Tools"
+                    : EnginePolicy.CHROMIUM.equals(safePreference)
+                    ? "Embedded Chromium failed to start; choose another engine in Browser Tools"
                     : "Unable to start a new browser tab");
             return null;
         }
@@ -1507,6 +1519,10 @@ public final class MainActivity extends ComponentActivity {
                 BrowserNetworkPolicy.allowHttpForFlavor(BuildConfig.FLAVOR))) {
             toast("Unencrypted HTTP is blocked in the modern browser. Use HTTPS.");
             return;
+        }
+        if (BrowserNetworkPolicy.isPlainHttp(url)
+                && BrowserNetworkPolicy.allowHttpForFlavor(BuildConfig.FLAVOR)) {
+            toast("Unencrypted HTTP (legacy build): an HTTPS version is safer when available");
         }
         if (engine == null) { toast("Browser engine unavailable"); return; }
         homeRequested = false;
@@ -3017,9 +3033,8 @@ public final class MainActivity extends ComponentActivity {
     /** Prevent drive-by APK and other automatic downloads even after a popup approval. */
     private void download(final String url, final String userAgent,
                           final String contentDisposition, final String mimeType) {
-        if (BrowserNetworkPolicy.blocksCleartext(url,
-                BrowserNetworkPolicy.allowHttpForFlavor(BuildConfig.FLAVOR))) {
-            toast("HTTP downloads are blocked in the modern browser");
+        if (BrowserNetworkPolicy.blocksCleartextDownload(url)) {
+            toast("Downloads over unencrypted HTTP are blocked in all builds");
             return;
         }
         if (!PopupPolicy.isPreviewable(url)) {

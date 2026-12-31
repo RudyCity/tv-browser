@@ -8,6 +8,18 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) dan pe
 ### Changed
 - Native Chromium build tooling: a read-only aggregate host preflight now reports physical-resource uncertainty under WSL; the unreviewed pinned third-party recipe stops before downloads or upstream execution. Existing Android WebView/Gecko APKs and version 0.8.25 remain unchanged.
 
+## [0.8.32] - 2026-12-31
+
+### Changed
+- Engine ownership (`app/src/main/java/io/rudycity/tvbrowser/EngineFactory.java`, `MainActivity.java`): when the user explicitly selected GeckoView or Embedded Chromium and that renderer fails to start, tab creation now fails closed with a message to choose another engine instead of silently continuing in System WebView; the `auto` preference keeps its documented fallback. A crashed normal renderer now asks before reopening the page in System WebView, explaining that cookies and history are separate. Reason: a fallback renderer has a different cookie jar and permission model than the engine the user chose, so crossing that boundary needs an explicit user decision, matching the existing private-tab policy.
+- Legacy cleartext (`app/build.gradle`, `BrowserNetworkPolicy.java`, `MainActivity.java`): the default `cleartextPolicy` is now `false` with the legacy flavor opting in explicitly; downloads over HTTP are blocked in every build including legacy, and plain-HTTP navigations in the legacy build show a warning toast. Reason: the inherited `true` default meant any future flavor silently allowed cleartext, and a downloaded file opened later carried substitution risk long after the page visit.
+
+### Fixed
+- GeckoView artifact integrity (`gecko-build/gradle/verification-metadata.xml`): the shipping Gecko build now verifies the GeckoView 159.0.20261102144711 AAR against its pinned SHA-256 (`8b8c3b67...95aea`, the same digest the delivery-feature extractor enforced) during dependency resolution. Reason: the regular APK path previously trusted the Maven repository over TLS plus the version string only.
+- License notices (`NOTICE`, `THIRD_PARTY_LICENSES.md`, `docs/NETWORK_SECURITY.md`): added a root NOTICE and a third-party license inventory covering GeckoView (MPL-2.0), AndroidX/Compose/Kotlin (Apache-2.0) and the not-yet-shipped native Chromium pipeline (GPL-2.0 obligations for Titanium/Vanadium). Reason: builds redistributing MPL/GPL components carried no license record in the repository. No project LICENSE is granted by this change; adopting one remains an owner decision.
+
+Android versionCode 44.
+
 ## [0.8.31] - 2026-12-31
 
 ### Changed

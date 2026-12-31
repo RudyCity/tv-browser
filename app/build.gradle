@@ -57,10 +57,10 @@ android {
         applicationId 'io.rudycity.tvbrowser'
         minSdk 19
         targetSdk 28
-        versionCode 43
-        versionName '0.8.31'
+        versionCode 44
+        versionName '0.8.32'
         testInstrumentationRunner 'android.test.InstrumentationTestRunner'
-        manifestPlaceholders = [browserLabel: '@string/app_name', cleartextPolicy: 'true']
+        manifestPlaceholders = [browserLabel: '@string/app_name', cleartextPolicy: 'false']
     }
 
     flavorDimensions 'renderer'
@@ -68,6 +68,9 @@ android {
         legacy {
             dimension 'renderer'
             minSdk 19
+            // Old TV firmware may serve plain HTTP; downloads still require
+            // HTTPS and HTTP navigations warn. See docs/NETWORK_SECURITY.md.
+            manifestPlaceholders = [cleartextPolicy: 'true']
         }
         // Distinct installable debug package, preserving existing user's legacy browser.
         // Never use this ID for a production Play Store release.
