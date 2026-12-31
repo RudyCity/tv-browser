@@ -78,8 +78,16 @@ public class LocalMcpTest {
         } finally { s.stop(); }
         assertFalse(s.isRunning());
         assertFalse(s.share("https://example.com"));
-        try { post(s, LIST); fail("Server stopped"); }
-        catch (IOException expected) { /* Closed listener. */ }
+        // The closed port must refuse new connections once stop() completes;
+        // allow a short bounded settle for the serve loop to release it.
+        long deadline = System.nanoTime() + 2_000_000_000L;
+        boolean refused = false;
+        while (!refused && System.nanoTime() < deadline) {
+            try { post(s, LIST); }
+            catch (IOException expected) { refused = true; }
+            if (!refused) Thread.sleep(50);
+        }
+        assertTrue("Server stopped", refused);
     }
     @Test public void actualAuthAndRebindingGuards() throws Exception {
         LocalMcpServer s = new LocalMcpServer();

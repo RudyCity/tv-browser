@@ -8,6 +8,13 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) dan pe
 ### Changed
 - Native Chromium build tooling: a read-only aggregate host preflight now reports physical-resource uncertainty under WSL; the unreviewed pinned third-party recipe stops before downloads or upstream execution. Existing Android WebView/Gecko APKs and version 0.8.25 remain unchanged.
 
+## [0.8.33] - 2026-12-31
+
+### Fixed
+- Local MCP server shutdown (`app/src/main/java/io/rudycity/tvbrowser/LocalMcpServer.java`, `app/src/test/.../LocalMcpTest.java`, `app/src/androidTestGecko/.../LocalMcpAndroidTest.java`): `stop()` now joins the serve thread (bounded) after closing the listener and peer socket, so a returned stop means the loop has exited; the stopped-server assertions in both socket-test copies allow a short bounded settle before requiring connection refusal. Reason: on Linux CI the Android APK workflow failed deterministically at the post-stop assertion because a connect could still complete against the dying backlog after `listener.close()` returned, even though the same test passed on Windows.
+
+Android versionCode 45.
+
 ## [0.8.32] - 2026-12-31
 
 ### Changed

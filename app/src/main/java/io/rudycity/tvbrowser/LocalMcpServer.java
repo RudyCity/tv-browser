@@ -18,6 +18,7 @@ final class LocalMcpServer {
     private final ServerSocket listener;
     private volatile boolean running = true;
     private volatile Socket peer;
+    private final Thread thread;
 
     LocalMcpServer() throws IOException {
         byte[] secret = new byte[32];
@@ -27,7 +28,7 @@ final class LocalMcpServer {
         token = hex.toString();
         listener = new ServerSocket();
         listener.bind(new InetSocketAddress(InetAddress.getByName("127.0.0.1"), 0), 2);
-        Thread thread = new Thread(this::serve, "rudy-local-mcp");
+        thread = new Thread(this::serve, "rudy-local-mcp");
         thread.setDaemon(true);
         thread.start();
     }
@@ -49,6 +50,13 @@ final class LocalMcpServer {
         try { listener.close(); } catch (IOException ignored) {}
         Socket active = peer;
         if (active != null) try { active.close(); } catch (IOException ignored) {}
+        // Closing the listener does not by itself prove the serve loop has
+        // exited; on some platforms a connect can still complete against the
+        // dying backlog until the loop actually terminates.
+        if (thread != Thread.currentThread()) {
+            try { thread.join(1000); }
+            catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); }
+        }
     }
 
     private void serve() {
