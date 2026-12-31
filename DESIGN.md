@@ -109,6 +109,7 @@ Consistent cool-slate neutral ramp in both modes with one deliberate accent (`Ru
 
 - The browser-owned left/right edge rails (`BrowserEdgeSwipeView`) render a `surfaceElevated` pill tab (`16dp` wide, `48dp` tall, full radius, `1dp` `outlineSubtle` stroke, soft shadow) with a `2dp` round-join chevron: `<` for Back on the left rail, `>` for Forward on the right rail. The rail itself stays `28dp` (+ system gesture gutter) and is never an overlay on renderer content.
 - Dragging inward grows the pill toward `22x64dp`, closes its page-edge gap, and blends its fill to the single accent (`Rudy Sky`) with the chevron switching to `onAccent` at the existing `64dp` commit threshold, so commit distance reads at a glance. Release or cancel settles it back over `180ms` (decelerate); toolbar/menu Back and Forward remain the accessible equivalents and TV/D-pad paths are unchanged.
+- Presence is temporary and background-free (0.8.38): only the chevron draws (no fill or capsule background, so nothing occludes the page edge), kept legible on any page by a soft shadow and blending muted to accent with drag progress. After `2.5s` idle it fades over `450ms` to a smaller `35%`-alpha chevron tucked toward the edge, so the rail stays discoverable without competing with page content. Touching the rail restores full presence in `160ms`; regaining visibility (new history) restarts the idle timer.
 
 ## v2.5 Home pull-to-refresh (0.8.37)
 

@@ -8,6 +8,13 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) dan pe
 ### Changed
 - Native Chromium build tooling: a read-only aggregate host preflight now reports physical-resource uncertainty under WSL; the unreviewed pinned third-party recipe stops before downloads or upstream execution. Existing Android WebView/Gecko APKs and version 0.8.25 remain unchanged.
 
+## [0.8.38] - 2027-01-01
+
+### Changed
+- Edge swipe handle idle presence (`app/src/main/java/io/rudycity/tvbrowser/BrowserEdgeSwipeView.java`): the back/forward handles no longer stay fully drawn for the whole page, and they no longer draw any background. Only the chevron itself is drawn (transparent fill area, soft shadow for legibility on light or dark pages), blending from muted to accent as the drag approaches commit. After 2.5 seconds idle it fades over 450ms to a smaller, 35%-alpha chevron tucked toward the edge that still marks the rail, and it returns to full presence within 160ms as soon as the rail is touched. Becoming visible again (new history state) restarts the full-presence period. Reason: permanently full-strength pills at both screen edges drew the eye during reading and scrolling, and their filled background covered page content at the edges even though edge navigation is an occasional gesture; the touch rail, threshold, and drag feedback are unchanged.
+
+Android versionCode 50.
+
 ## [0.8.37] - 2026-12-31
 
 ### Added

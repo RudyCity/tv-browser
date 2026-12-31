@@ -6,7 +6,6 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Path;
-import android.graphics.RectF;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
@@ -17,20 +16,22 @@ final class BrowserEdgeSwipeView extends View {
     private final boolean left;
     private final Runnable navigate;
     private final BrowserGesturePolicy.Session gesture;
-    private final Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint strokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint chevronPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path chevronPath = new Path();
-    private final RectF pill = new RectF();
     private final int handleWidth;
     private final int thresholdPx;
     private final int touchSlopPx;
+    private static final long IDLE_FADE_MS = 2500;
+    private static final long FADE_MS = 450;
     private int systemGutter;
     private float startX, startY;
     private float progress;
+    private float presence = 1f;
     private boolean tracking;
     private boolean pressed;
     private ValueAnimator releaseAnimator;
+    private ValueAnimator presenceAnimator;
+    private final Runnable fadeRunnable = () -> animatePresence(0f, FADE_MS);
 
     BrowserEdgeSwipeView(Context context, boolean left, Runnable navigate) {
         super(context);
@@ -44,14 +45,11 @@ final class BrowserEdgeSwipeView extends View {
         setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         setFocusable(false); // Existing toolbar/menu Back/Forward remain the accessible equivalent.
         setLayerType(View.LAYER_TYPE_SOFTWARE, null); // Paint shadow needs a software layer.
-        fillPaint.setStyle(Paint.Style.FILL);
-        fillPaint.setShadowLayer(dp(6), 0, dp(2), 0x59000000);
-        strokePaint.setStyle(Paint.Style.STROKE);
-        strokePaint.setStrokeWidth(dp(1));
         chevronPaint.setStyle(Paint.Style.STROKE);
-        chevronPaint.setStrokeWidth(dp(2));
+        chevronPaint.setStrokeWidth(dp(2.5f));
         chevronPaint.setStrokeCap(Paint.Cap.ROUND);
         chevronPaint.setStrokeJoin(Paint.Join.ROUND);
+        chevronPaint.setShadowLayer(dp(3), 0, dp(1), 0x80000000);
     }
     private int dp(float value) {
         return (int) (value * getResources().getDisplayMetrics().density + .5f);
@@ -70,27 +68,14 @@ final class BrowserEdgeSwipeView extends View {
         super.onDraw(canvas);
         float mid = getHeight() * .5f;
         float expand = Math.max(progress, pressed ? .3f : 0f);
-        float pillW = dp(16) + expand * dp(6);
-        float pillH = Math.min(dp(48) + expand * dp(16),
-                Math.max(dp(32), getHeight() - dp(24)));
-        float gap = dp(4) * (1f - progress);
-        float top = mid - pillH * .5f;
-        if (left) {
-            pill.set(getWidth() - gap - pillW, top, getWidth() - gap, top + pillH);
-        } else {
-            pill.set(gap, top, gap + pillW, top + pillH);
-        }
-        float radius = pillW * .5f;
-        fillPaint.setColor(withAlpha(
-                lerpColor(RudyDialogUi.SURFACE_ELEVATED, RudyDialogUi.ACCENT, progress),
-                .9f + .1f * progress));
-        strokePaint.setColor(lerpColor(RudyDialogUi.BORDER_SUBTLE, RudyDialogUi.ACCENT, progress));
-        chevronPaint.setColor(lerpColor(RudyDialogUi.MUTED, RudyDialogUi.ON_ACCENT, progress));
-        canvas.drawRoundRect(pill, radius, radius, fillPaint);
-        canvas.drawRoundRect(pill, radius, radius, strokePaint);
+        float scale = .7f + .3f * presence + expand * .25f;
+        float inset = dp(11) - (1f - presence) * dp(3) + expand * dp(2);
+        float centerX = left ? getWidth() - inset : inset;
         float dir = left ? -1f : 1f;
-        float shift = dir * progress * dp(2);
-        float cx = pill.centerX() + shift, halfW = dp(4.5f), halfH = dp(8);
+        float cx = centerX + dir * progress * dp(2);
+        float halfW = dp(5) * scale, halfH = dp(9) * scale;
+        chevronPaint.setColor(lerpColor(RudyDialogUi.MUTED, RudyDialogUi.ACCENT, progress));
+        chevronPaint.setAlpha(Math.round(255 * (.35f + .65f * presence)));
         chevronPath.reset();
         chevronPath.moveTo(cx - dir * halfW, mid - halfH);
         chevronPath.lineTo(cx + dir * halfW, mid);
@@ -107,12 +92,51 @@ final class BrowserEdgeSwipeView extends View {
                 channel(Color.green(from), Color.green(to), fraction),
                 channel(Color.blue(from), Color.blue(to), fraction));
     }
-    private static int withAlpha(int color, float alpha) {
-        return Color.argb(Math.round(255 * alpha), Color.red(color), Color.green(color),
-                Color.blue(color));
+    private void scheduleFade() {
+        removeCallbacks(fadeRunnable);
+        postDelayed(fadeRunnable, IDLE_FADE_MS);
+    }
+    private void showFull() {
+        removeCallbacks(fadeRunnable);
+        animatePresence(1f, 160);
+    }
+    private void animatePresence(float target, long duration) {
+        cancelPresence();
+        if (presence == target) {
+            invalidate();
+            return;
+        }
+        presenceAnimator = ValueAnimator.ofFloat(presence, target);
+        presenceAnimator.setDuration(duration);
+        presenceAnimator.setInterpolator(new DecelerateInterpolator());
+        presenceAnimator.addUpdateListener(animation -> {
+            presence = (Float) animation.getAnimatedValue();
+            invalidate();
+        });
+        presenceAnimator.start();
+    }
+    private void cancelPresence() {
+        if (presenceAnimator != null) {
+            presenceAnimator.cancel();
+            presenceAnimator = null;
+        }
+    }
+    @Override protected void onVisibilityChanged(View changed, int visibility) {
+        super.onVisibilityChanged(changed, visibility);
+        if (changed != this) return;
+        removeCallbacks(fadeRunnable);
+        cancelPresence();
+        presence = 1f;
+        invalidate();
+        if (visibility == View.VISIBLE) scheduleFade();
+    }
+    @Override protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        if (getVisibility() == View.VISIBLE) scheduleFade();
     }
     private void release() {
         cancelRelease();
+        scheduleFade();
         if (progress <= 0f) {
             invalidate();
             return;
@@ -134,6 +158,8 @@ final class BrowserEdgeSwipeView extends View {
     }
     @Override protected void onDetachedFromWindow() {
         cancelRelease();
+        cancelPresence();
+        removeCallbacks(fadeRunnable);
         super.onDetachedFromWindow();
     }
     @Override public boolean onTouchEvent(MotionEvent e) {
@@ -146,6 +172,7 @@ final class BrowserEdgeSwipeView extends View {
             pressed = tracking;
             if (tracking) {
                 cancelRelease();
+                showFull();
                 progress = 0f;
                 invalidate();
             }
