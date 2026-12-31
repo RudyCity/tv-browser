@@ -19,7 +19,10 @@ the full resolved dependency graph of the modern build. After changing any
 dependency version, regenerate it with
 `gecko-build/gradlew -p gecko-build --write-verification-metadata sha256`
 (add `--refresh-dependencies` so buildscript classpath artifacts are
-recorded too) and commit the result with the version change.
+recorded too) and commit the result with the version change. Note: `aapt2`
+is resolved per platform, so the `-linux`/`-osx` jar entries were added by
+hand from Google's Maven repository (local generation runs on Windows and
+only records `-windows`); repeat that step for every `aapt2` version bump.
 
 ## Not shipped: native Chromium pipeline
 

@@ -8,6 +8,13 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) dan pe
 ### Changed
 - Native Chromium build tooling: a read-only aggregate host preflight now reports physical-resource uncertainty under WSL; the unreviewed pinned third-party recipe stops before downloads or upstream execution. Existing Android WebView/Gecko APKs and version 0.8.25 remain unchanged.
 
+## [0.8.34] - 2026-12-31
+
+### Fixed
+- Dependency verification on Linux (`gecko-build/gradle/verification-metadata.xml`): added hand-recorded SHA-256 entries for the `aapt2` `-linux` and `-osx` jars from Google's Maven repository. Reason: the metadata was generated on Windows, which only records the `-windows` aapt2 classifier, so Linux CI failed verification in `compileGeckoDebugNavigationResources`. `THIRD_PARTY_LICENSES.md` now documents this step for future `aapt2` bumps.
+
+Android versionCode 46.
+
 ## [0.8.33] - 2026-12-31
 
 ### Fixed
