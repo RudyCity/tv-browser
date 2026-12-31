@@ -44,4 +44,5 @@
     <string name="rui_add_shortcut">Add custom shortcut</string>
     <string name="rui_home_add">Add</string>
     <string name="rui_home_footer">Manage privacy and browsing data in Settings.</string>
+    <string name="rui_pull_to_refresh">Pull to refresh home</string>
 </resources>

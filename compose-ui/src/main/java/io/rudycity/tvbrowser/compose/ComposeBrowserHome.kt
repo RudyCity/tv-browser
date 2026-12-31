@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.net.Uri
 import android.view.View
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -26,6 +27,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -42,6 +44,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -54,14 +57,22 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.semantics.contentDescription
@@ -70,12 +81,16 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.rudycity.tvbrowser.BrowserHome
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * Modern Flagship Home & Start Page Experience for Rudy Browser.
@@ -103,7 +118,8 @@ class ComposeBrowserHome(
                     RudyHomeContent(
                         prefs = profilePrefs,
                         actions = actions,
-                        refreshSignal = refreshSignal
+                        refreshSignal = refreshSignal,
+                        onPullRefresh = { refreshSignal++ }
                     )
                 }
             }
@@ -305,7 +321,8 @@ internal object HomeStorage {
 internal fun RudyHomeContent(
     prefs: SharedPreferences,
     actions: BrowserHome.Actions,
-    refreshSignal: Int
+    refreshSignal: Int,
+    onPullRefresh: () -> Unit
 ) {
     val palette = RudyTheme.palette
 
@@ -333,10 +350,66 @@ internal fun RudyHomeContent(
         label = "homeOffset"
     )
 
+    // Pull-to-refresh at the top position: dragging down while scrolled to the
+    // start reveals the top indicator; releasing past the trigger reloads the
+    // home data through the same refreshSignal path as refreshData().
+    val homeScrollState = rememberScrollState()
+    val pullAnim = remember { Animatable(0f) }
+    var refreshing by remember { mutableStateOf(false) }
+    val refreshingState by rememberUpdatedState(refreshing)
+    val pullScope = rememberCoroutineScope()
+    val density = LocalDensity.current
+    val triggerPx = with(density) { 72.dp.toPx() }
+    val restingPx = with(density) { 56.dp.toPx() }
+    val maxPullPx = with(density) { 140.dp.toPx() }
+    val indicatorPx = with(density) { 40.dp.toPx() }
+    val pullLabel = stringResource(R.string.rui_pull_to_refresh)
+    val pullConnection = remember(pullAnim, triggerPx, restingPx, maxPullPx) {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (refreshingState || pullAnim.value <= 0f || available.y >= 0f) return Offset.Zero
+                val newValue = (pullAnim.value + available.y).coerceAtLeast(0f)
+                val delta = newValue - pullAnim.value
+                pullScope.launch { pullAnim.snapTo(newValue) }
+                return Offset(0f, delta)
+            }
+
+            override fun onPostScroll(
+                consumed: Offset,
+                available: Offset,
+                source: NestedScrollSource
+            ): Offset {
+                if (refreshingState || source != NestedScrollSource.UserInput) return Offset.Zero
+                if (homeScrollState.value > 0 || available.y <= 0f) return Offset.Zero
+                val factor = if (pullAnim.value < triggerPx) 0.5f else 0.2f
+                val newValue = (pullAnim.value + available.y * factor).coerceAtMost(maxPullPx)
+                pullScope.launch { pullAnim.snapTo(newValue) }
+                return Offset(0f, available.y)
+            }
+
+            override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
+                if (!refreshingState && pullAnim.value > 0f) {
+                    if (pullAnim.value >= triggerPx) {
+                        refreshing = true
+                        pullAnim.animateTo(restingPx, tween(180, easing = FastOutSlowInEasing))
+                        delay(750)
+                        onPullRefresh()
+                        pullAnim.animateTo(0f, tween(220, easing = FastOutSlowInEasing))
+                        refreshing = false
+                    } else {
+                        pullAnim.animateTo(0f, tween(180, easing = FastOutSlowInEasing))
+                    }
+                }
+                return Velocity.Zero
+            }
+        }
+    }
+
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(palette.background)
+            .nestedScroll(pullConnection)
     ) {
         val context = LocalContext.current
         val resId = remember(activeWallpaper) {
@@ -363,7 +436,7 @@ internal fun RudyHomeContent(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(homeScrollState)
                 .padding(horizontal = horizontalPadding, vertical = verticalPadding),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -447,6 +520,38 @@ internal fun RudyHomeContent(
                 // Privacy Note Footer
                 HomeFooterNote(hasWallpaper = false)
                 Spacer(Modifier.height(RudySpacing.xl))
+            }
+        }
+
+        val pullPx = pullAnim.value
+        if (pullPx > 0f || refreshing) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .offset { IntOffset(0, (pullPx - indicatorPx * .5f).toInt()) }
+                    .size(40.dp)
+                    .shadow(6.dp, CircleShape)
+                    .clip(CircleShape)
+                    .background(palette.surfaceElevated)
+                    .border(1.dp, palette.outlineSubtle, CircleShape)
+                    .semantics { contentDescription = pullLabel },
+                contentAlignment = Alignment.Center
+            ) {
+                if (refreshing) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(22.dp),
+                        color = palette.accent,
+                        strokeWidth = 2.5.dp
+                    )
+                } else {
+                    CircularProgressIndicator(
+                        progress = { (pullPx / triggerPx).coerceIn(0f, 1f) },
+                        modifier = Modifier.size(22.dp),
+                        color = palette.accent,
+                        trackColor = palette.omnibox,
+                        strokeWidth = 2.5.dp
+                    )
+                }
             }
         }
     }

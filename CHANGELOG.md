@@ -8,6 +8,13 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) dan pe
 ### Changed
 - Native Chromium build tooling: a read-only aggregate host preflight now reports physical-resource uncertainty under WSL; the unreviewed pinned third-party recipe stops before downloads or upstream execution. Existing Android WebView/Gecko APKs and version 0.8.25 remain unchanged.
 
+## [0.8.37] - 2026-12-31
+
+### Added
+- Home pull-to-refresh (`compose-ui/src/main/java/io/rudycity/tvbrowser/compose/ComposeBrowserHome.kt`, `compose-ui/src/main/res/values/strings_chrome.xml`, `compose-ui/src/main/res/values-in/strings_chrome.xml`): dragging down while the modern Home is at its top position now reveals a circular accent loading indicator at the top center. The arc fills with pull progress (72dp trigger, damped resistance, push-back cancels), and releasing past the trigger holds the indicator at its resting position with an indeterminate spin while the existing `refreshSignal` path reloads speed dial sites, recent history, saved bookmarks, home preferences, and wallpaper from preferences. Reason: the app-owned Home was scrollable but gave no refresh affordance or loading feedback at the top; webpages are intentionally unchanged because renderer touch interception would break page scrolling and the browser-owned gesture model.
+
+Android versionCode 49.
+
 ## [0.8.36] - 2026-12-31
 
 ### Changed

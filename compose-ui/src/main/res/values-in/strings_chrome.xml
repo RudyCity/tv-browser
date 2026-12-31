@@ -44,4 +44,5 @@
     <string name="rui_add_shortcut">Tambah pintasan</string>
     <string name="rui_home_add">Tambah</string>
     <string name="rui_home_footer">Kelola privasi dan data penjelajahan di Pengaturan.</string>
+    <string name="rui_pull_to_refresh">Tarik untuk memuat ulang beranda</string>
 </resources>
