@@ -8,6 +8,13 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) dan pe
 ### Changed
 - Native Chromium build tooling: a read-only aggregate host preflight now reports physical-resource uncertainty under WSL; the unreviewed pinned third-party recipe stops before downloads or upstream execution. Existing Android WebView/Gecko APKs and version 0.8.25 remain unchanged.
 
+## [0.8.35] - 2026-12-31
+
+### Fixed
+- Desktop CI clippy on Linux/macOS (`desktop/src-tauri/src/main.rs`, `desktop/src-tauri/src/adblock.rs`): the Windows-only helpers `native_counter`, `host_of`, `normalize_host`, `host_matches`, `is_blocked_host` and `should_block_request` are now gated with `#[cfg(any(windows, test))]`. Reason: with `-D warnings` the desktop workflow failed on Linux/macOS because these functions are only called from the Windows WebView2 hook (and from tests), so the compiler reported them dead outside Windows; the failure predates this change (desktop workflow red since 2026-12-29).
+
+Desktop version 0.1.11. Android versionCode 47.
+
 ## [0.8.34] - 2026-12-31
 
 ### Fixed

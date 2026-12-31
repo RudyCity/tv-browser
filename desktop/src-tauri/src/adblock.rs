@@ -115,6 +115,8 @@ pub fn host_count() -> usize {
 }
 
 /// Canonical lowercase host for an HTTP(S) URL, or `None` for any other scheme.
+/// Only the Windows native request hook and the tests call this on any platform.
+#[cfg(any(windows, test))]
 pub fn host_of(url: &str) -> Option<String> {
     let parsed = url::Url::parse(url).ok()?;
     if !matches!(parsed.scheme(), "http" | "https") {
@@ -124,6 +126,7 @@ pub fn host_of(url: &str) -> Option<String> {
 }
 
 /// Canonical lowercase host, with a trailing root dot removed.
+#[cfg(any(windows, test))]
 pub fn normalize_host(raw: &str) -> Option<String> {
     let host = raw.trim().to_ascii_lowercase();
     let host = host.trim_end_matches('.');
@@ -143,6 +146,7 @@ pub fn normalize_host(raw: &str) -> Option<String> {
 ///
 /// The label boundary check keeps `notdoubleclick.net` and
 /// `doubleclick.net.example.com` out of the match.
+#[cfg(any(windows, test))]
 pub fn host_matches(host: &str, suffix: &str) -> bool {
     if host.is_empty() || suffix.is_empty() || host.len() < suffix.len() {
         return false;
@@ -156,6 +160,7 @@ pub fn host_matches(host: &str, suffix: &str) -> bool {
     host.as_bytes()[host.len() - suffix.len() - 1] == b'.'
 }
 
+#[cfg(any(windows, test))]
 pub fn is_blocked_host(host: &str) -> bool {
     BLOCKED_HOST_SUFFIXES
         .iter()
@@ -166,6 +171,7 @@ pub fn is_blocked_host(host: &str) -> bool {
 ///
 /// Top-level navigations are never blocked, and first-party resources served
 /// from the document's own host are never blocked.
+#[cfg(any(windows, test))]
 pub fn should_block_request(page_url: &str, request_url: &str, main_frame: bool) -> bool {
     if main_frame {
         return false;

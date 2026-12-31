@@ -256,7 +256,9 @@ impl AdBlockState {
         self.enabled.store(enabled, Ordering::Relaxed);
     }
 
-    /// Counter for one tab, created on first use.
+    /// Counter for one tab, created on first use. Only the Windows native
+    /// request hook (and the tests) create counters on any platform.
+    #[cfg(any(windows, test))]
     fn native_counter(&self, tab_id: u64) -> Arc<AtomicUsize> {
         let mut counters = match self.native.lock() {
             Ok(counters) => counters,
