@@ -69,7 +69,21 @@ jobs:
           echo "GECKO_RUN_ID=$GECKO_RUN_ID" >> "$GITHUB_ENV"
           echo "PREVIEW_RUN_ID=$PREVIEW_RUN_ID" >> "$GITHUB_ENV"
           echo "TV_RUN_ID=$TV_RUN_ID" >> "$GITHUB_ENV"
-          echo "RELEASE_TAG=v0.8.0-beta.${SOURCE_SHA:0:8}" >> "$GITHUB_ENV"
+
+      - name: Check out the tested source for its release version
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ inputs.source_sha }}
+          persist-credentials: false
+
+      - name: Resolve release version from tested source
+        shell: bash
+        run: |
+          set -euo pipefail
+          read -r VERSION_CODE VERSION_NAME <<< "$(python3 scripts/android-version.py)"
+          echo "VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
+          echo "VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
+          echo "RELEASE_TAG=v${VERSION_NAME}-beta.${SOURCE_SHA:0:8}" >> "$GITHUB_ENV"
 
       - name: Verify the same exact commit passed all four CI workflows
         shell: bash
@@ -114,14 +128,21 @@ jobs:
             install -m 0644 "incoming/gecko/$name" "dist/$name"
           done
 
+      - name: Install Android SDK for signature verification
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
+
       - name: Verify APK structure and generate SHA-256 checksums
         shell: bash
         run: |
           set -euo pipefail
+          APKSIGNER="$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)"
+          test -n "$APKSIGNER"
           for apk in dist/*.apk; do
             test -s "$apk"
             unzip -tq "$apk" >/dev/null
             unzip -Z -1 "$apk" | grep -Fx 'AndroidManifest.xml' >/dev/null
+            "$APKSIGNER" verify --verbose "$apk" >/dev/null
+            echo "Signature verified: $apk"
           done
           # Fail closed if the per-ABI Gecko APK has any other native ABI.
           for abi in arm64-v8a armeabi-v7a x86_64; do
@@ -146,9 +167,10 @@ jobs:
         run: |
           set -euo pipefail
           cat > release-notes.md <<EOF
-          # Rudy Browser — Development Beta 0.8.0
+          # Rudy Browser — Development Beta $VERSION_NAME
 
           **This is a testing beta with debug-signed APKs, not a production/App Store release.**
+          Version: \`$VERSION_NAME\` (versionCode $VERSION_CODE)
           Original app source commit: \`$SOURCE_SHA\`
 
           Download **one APK** for your device from the release assets:
@@ -175,7 +197,7 @@ jobs:
           GH_TOKEN: ${{ secrets.RUDY_RELEASE_TOKEN || github.token }}
         run: |
           set -euo pipefail
-          title="Rudy Browser 0.8.0 Development Beta (${SOURCE_SHA:0:8})"
+          title="Rudy Browser ${VERSION_NAME} Development Beta (${SOURCE_SHA:0:8})"
           if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "::error::Release $RELEASE_TAG already exists; refusing overwrite."
             exit 1

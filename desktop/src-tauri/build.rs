@@ -26,6 +26,7 @@ fn main() {
             "browser_download_pause",
             "browser_download_resume",
             "browser_download_cancel",
+            "browser_adblock_set",
         ]),
     ))
     .expect("failed to build Tauri application permissions");

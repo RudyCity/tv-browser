@@ -3,6 +3,7 @@ use std::{
     fs::{self, File, OpenOptions},
     future::poll_fn,
     io::Write,
+    net::IpAddr,
     path::{Path, PathBuf},
     sync::{Arc, Mutex, MutexGuard},
     task::{Poll, Waker},
@@ -26,6 +27,12 @@ pub const FINISHED_EVENT: &str = "browser-download-finished";
 const PROGRESS_BYTES_STEP: u64 = 256 * 1024;
 const PROGRESS_INTERVAL: Duration = Duration::from_millis(250);
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(20);
+/// A server that sends nothing for this long fails the download instead of
+/// holding the connection and the partial file open indefinitely.
+const STALL_TIMEOUT: Duration = Duration::from_secs(60);
+/// Upper bound on one managed download, enforced while streaming so a server
+/// that never declares a length cannot fill the disk without limit.
+const MAX_DOWNLOAD_BYTES: u64 = 4 * 1024 * 1024 * 1024;
 const USER_AGENT: &str = "RudyBrowser";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -181,6 +188,102 @@ fn is_downloadable_url(raw: &str) -> bool {
     Url::parse(raw)
         .map(|url| matches!(url.scheme(), "http" | "https"))
         .unwrap_or(false)
+}
+
+fn ip_is_non_public(address: IpAddr) -> bool {
+    match address {
+        IpAddr::V4(address) => {
+            let [a, b, _, _] = address.octets();
+            a == 0
+                || a == 127
+                || a == 10
+                || (a == 172 && (16..=31).contains(&b))
+                || (a == 192 && b == 168)
+                || (a == 169 && b == 254)
+                || a >= 224
+        }
+        IpAddr::V6(address) => {
+            if let Some(mapped) = address.to_ipv4_mapped() {
+                return ip_is_non_public(IpAddr::V4(mapped));
+            }
+            let segments = address.segments();
+            address.is_loopback()
+                || address.is_unspecified()
+                || (segments[0] & 0xffc0) == 0xfe80
+                || (segments[0] & 0xfe00) == 0xfc00
+                || (segments[0] >> 8) == 0xff
+                || (segments[0] == 0x2001 && segments[1] == 0x0db8)
+        }
+    }
+}
+
+/// Literal-IP and well-known local names are refused as redirect targets. The
+/// initial URL is not filtered this way: the user already navigated to it in
+/// the browser, so LAN downloads stay possible, while a server-chosen bounce
+/// cannot aim this fetcher at loopback or private services. A public name
+/// that resolves to a private address is outside what URL-level policy can
+/// see and remains a residual risk.
+fn is_non_public_host(host: &str) -> bool {
+    let host = host.trim().trim_matches(['[', ']']).to_ascii_lowercase();
+    if host.is_empty()
+        || host == "localhost"
+        || host.ends_with(".localhost")
+        || host.ends_with(".local")
+        || host.ends_with(".internal")
+    {
+        return true;
+    }
+    host.parse::<IpAddr>()
+        .map(ip_is_non_public)
+        .unwrap_or(false)
+}
+
+fn redirect_block_reason(previous: Option<&Url>, next: &Url) -> Option<&'static str> {
+    if previous.map(|url| url.scheme() == "https").unwrap_or(false) && next.scheme() == "http" {
+        return Some("Refusing an HTTPS-to-HTTP redirect downgrade");
+    }
+    match next.host_str() {
+        Some(host) if !is_non_public_host(host) => None,
+        _ => Some("Refusing a redirect to a non-public host"),
+    }
+}
+
+fn download_redirect_policy() -> reqwest::redirect::Policy {
+    reqwest::redirect::Policy::custom(|attempt| {
+        if attempt.previous().len() >= 10 {
+            return attempt.error("Too many redirects");
+        }
+        match redirect_block_reason(attempt.previous().last(), attempt.url()) {
+            Some(reason) => attempt.error(reason),
+            None => attempt.follow(),
+        }
+    })
+}
+
+/// The managed fetcher replaces the platform download, which would have
+/// tagged the file as internet-originated. Restore that signal where the OS
+/// supports it so opening the file does not skip SmartScreen or Gatekeeper
+/// friction. Best effort: filesystems without the metadata simply skip it.
+fn mark_downloaded_from_internet(path: &Path) {
+    #[cfg(target_os = "windows")]
+    {
+        let zone_path = format!("{}:Zone.Identifier", path.display());
+        let _ = fs::write(zone_path, "[ZoneTransfer]\nZoneId=3\n");
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let target = path.to_string_lossy().into_owned();
+        let _ = std::process::Command::new("xattr")
+            .args([
+                "-w",
+                "com.apple.quarantine",
+                "0081;00000000;Rudy Browser;",
+                target.as_str(),
+            ])
+            .status();
+    }
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    let _ = path;
 }
 
 fn file_length(path: &Path) -> u64 {
@@ -639,6 +742,11 @@ fn finish_download(app: &AppHandle, id: u64, outcome: RunOutcome) {
 
 async fn run_download(app: AppHandle, id: u64, control: Arc<DownloadControl>) {
     let outcome = download_until_terminal(&app, id, &control).await;
+    if matches!(outcome, RunOutcome::Completed) {
+        if let Ok(snapshot) = download_snapshot(&app, id) {
+            mark_downloaded_from_internet(&snapshot.path);
+        }
+    }
     finish_download(&app, id, outcome);
 }
 
@@ -650,6 +758,7 @@ async fn download_until_terminal(
     let client = match Client::builder()
         .user_agent(USER_AGENT)
         .connect_timeout(CONNECT_TIMEOUT)
+        .redirect(download_redirect_policy())
         .build()
     {
         Ok(client) => client,
@@ -758,32 +867,43 @@ async fn stream_body(
             ControlAction::Continue => {}
         }
 
-        match response.chunk().await {
-            Ok(Some(chunk)) => {
-                if let Err(error) = file.write_all(&chunk) {
-                    return BodyOutcome::Failed(format!("Could not write the download: {error}"));
-                }
-                received += chunk.len() as u64;
-                bytes_since_emit += chunk.len() as u64;
-                if let Err(error) = publish_received(app, id, received) {
-                    return BodyOutcome::Failed(error);
-                }
-                if should_emit_progress(bytes_since_emit, last_emit.elapsed()) {
-                    bytes_since_emit = 0;
-                    last_emit = Instant::now();
-                    publish_progress_for(app, id);
-                }
-            }
-            Ok(None) => {
+        let chunk = match tokio::time::timeout(STALL_TIMEOUT, response.chunk()).await {
+            Ok(Ok(Some(chunk))) => chunk,
+            Ok(Ok(None)) => {
                 return if plan.is_complete(received) {
                     BodyOutcome::Completed
                 } else {
                     BodyOutcome::Failed("The server closed the download before it finished".into())
                 };
             }
-            Err(error) => {
+            Ok(Err(error)) => {
                 return BodyOutcome::Failed(format!("The download stopped: {error}"));
             }
+            Err(_) => {
+                return BodyOutcome::Failed(format!(
+                    "The download stalled for over {} seconds",
+                    STALL_TIMEOUT.as_secs()
+                ));
+            }
+        };
+        if received + chunk.len() as u64 > MAX_DOWNLOAD_BYTES {
+            return BodyOutcome::Failed(format!(
+                "The download exceeds the maximum supported size of {} bytes",
+                MAX_DOWNLOAD_BYTES
+            ));
+        }
+        if let Err(error) = file.write_all(&chunk) {
+            return BodyOutcome::Failed(format!("Could not write the download: {error}"));
+        }
+        received += chunk.len() as u64;
+        bytes_since_emit += chunk.len() as u64;
+        if let Err(error) = publish_received(app, id, received) {
+            return BodyOutcome::Failed(error);
+        }
+        if should_emit_progress(bytes_since_emit, last_emit.elapsed()) {
+            bytes_since_emit = 0;
+            last_emit = Instant::now();
+            publish_progress_for(app, id);
         }
     }
 }
@@ -916,6 +1036,48 @@ mod tests {
             .unwrap()
             .is_complete(99));
         assert!(plan_stream(0, 200, None, None).unwrap().is_complete(1));
+    }
+
+    #[test]
+    fn non_public_hosts_are_refused_as_redirect_targets() {
+        for host in [
+            "localhost",
+            "service.local",
+            "127.0.0.1",
+            "10.0.0.5",
+            "172.16.0.9",
+            "192.168.1.1",
+            "169.254.1.1",
+            "0.0.0.0",
+            "224.0.0.1",
+            "::1",
+            "fe80::1",
+            "fd00::1",
+            "[::1]",
+            "::ffff:127.0.0.1",
+        ] {
+            assert!(is_non_public_host(host), "{host}");
+        }
+        for host in [
+            "example.com",
+            "8.8.8.8",
+            "1.1.1.1",
+            "[2606:4700:4700::1111]",
+        ] {
+            assert!(!is_non_public_host(host), "{host}");
+        }
+    }
+
+    #[test]
+    fn redirects_must_not_downgrade_or_leave_public_hosts() {
+        let https = Url::parse("https://example.com/a.zip").unwrap();
+        let http = Url::parse("http://example.com/a.zip").unwrap();
+        let lan = Url::parse("http://192.168.1.10/a.zip").unwrap();
+        let safe = Url::parse("https://cdn.example.org/a.zip").unwrap();
+        assert!(redirect_block_reason(Some(&https), &http).is_some());
+        assert!(redirect_block_reason(Some(&https), &lan).is_some());
+        assert!(redirect_block_reason(Some(&https), &safe).is_none());
+        assert!(redirect_block_reason(None, &safe).is_none());
     }
 
     #[test]

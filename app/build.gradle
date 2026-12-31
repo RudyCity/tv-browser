@@ -57,8 +57,8 @@ android {
         applicationId 'io.rudycity.tvbrowser'
         minSdk 19
         targetSdk 28
-        versionCode 42
-        versionName '0.8.30'
+        versionCode 43
+        versionName '0.8.31'
         testInstrumentationRunner 'android.test.InstrumentationTestRunner'
         manifestPlaceholders = [browserLabel: '@string/app_name', cleartextPolicy: 'true']
     }
@@ -142,6 +142,20 @@ android {
     testOptions {
         unitTests.returnDefaultValues = true
     }
+}
+
+// A release build without the operator signing secrets would silently produce
+// an unsigned APK that looks like a signed one in a file listing. Fail closed
+// for release packaging tasks instead; debug and unit-test tasks are unaffected.
+tasks.register('validateReleaseSigning') {
+    doLast {
+        if (!hasRudySigning) {
+            throw new GradleException('Release signing is not configured: set RUDY_ANDROID_KEYSTORE_PATH, RUDY_ANDROID_STORE_PASSWORD, RUDY_ANDROID_KEY_ALIAS and RUDY_ANDROID_KEY_PASSWORD, or build a debug variant for testing.')
+        }
+    }
+}
+tasks.matching { it.name ==~ /assemble.*Release/ || it.name ==~ /bundle.*Release/ }.configureEach {
+    dependsOn tasks.named('validateReleaseSigning')
 }
 
 // Prevent a Chromium-branded variant without a real standalone Chromium embedder.

@@ -8,6 +8,20 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) dan pe
 ### Changed
 - Native Chromium build tooling: a read-only aggregate host preflight now reports physical-resource uncertainty under WSL; the unreviewed pinned third-party recipe stops before downloads or upstream execution. Existing Android WebView/Gecko APKs and version 0.8.25 remain unchanged.
 
+## [0.8.31] - 2026-12-31
+
+### Changed
+- CI supply chain (all nine workflows in `.github/workflows/`): every action is now pinned to a full commit SHA with the original version kept as a comment, checkout no longer persists credentials into the workspace, and the desktop build job runs with `contents: read` on every trigger including pull requests (only the publish job retains `contents: write`). Reason: a retagged action release or a pull-request build could otherwise reach the write/release tokens and the signing secrets. The Gecko CI signature checks now use the build-tools version the workflow actually installs (36.0.0), and a committed Gradle wrapper pins the build tool locally.
+- Release preview publisher (`.github/workflows/release-preview.yml`): the release tag, title and notes now derive the version from `scripts/android-version.py` at the tested source commit instead of the stale hardcoded 0.8.0 identity, and every APK must pass `apksigner verify` before publication. Reason: publishing current sources previously mislabeled the release, and signature validity was only implied by upstream jobs.
+- Android release builds (`app/build.gradle`): packaging a release variant without the four `RUDY_ANDROID_*` signing variables now fails closed instead of silently producing an unsigned APK. Reason: an unsigned artifact is indistinguishable from a signed one in a file listing.
+
+### Fixed
+- Desktop adblock toggle (`desktop/src-tauri/build.rs`, `desktop/src-tauri/capabilities/desktop-shell.json`): registered `browser_adblock_set` in the ACL app manifest and granted `allow-browser-adblock-set` to the trusted shell. Reason: the command existed but Tauri denied it, so disabling ad-blocking in Settings had no effect and blocking could never be turned off.
+- Desktop downloads (`desktop/src-tauri/src/downloads.rs`): redirects now refuse HTTPS-to-HTTP downgrades and non-public targets (loopback, private, link-local and local names), streaming fails after a 60-second stall or past a 4 GiB cap, and completed files are tagged as internet-originated (Windows Zone.Identifier / macOS quarantine) where the OS supports it. Reason: the previous fetcher followed redirects anywhere including LAN services, could hang or fill the disk forever, and opened downloaded executables without platform download warnings.
+- Desktop dependencies (`desktop/.gitignore`, `desktop/src-tauri/Cargo.lock`): `Cargo.lock` is now tracked so release builds resolve the reviewed crate versions. Reason: floating resolution let every installer build silently pick up the newest compatible crates.
+
+Desktop version 0.1.10. Android versionCode 43.
+
 ## [0.8.30] - 2026-12-31
 
 ### Added

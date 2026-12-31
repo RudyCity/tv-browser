@@ -1,6 +1,6 @@
 [package]
 name = "rudy-browser-desktop"
-version = "0.1.9"
+version = "0.1.10"
 description = "Rudy Browser desktop application"
 authors = ["RudyCity"]
 edition = "2021"
@@ -16,6 +16,9 @@ url = "2"
 # needed because sites serve downloads over HTTPS. native-tls is used so the
 # build does not pull in a second TLS stack on top of the platform one.
 reqwest = { version = "0.13", default-features = false, features = ["stream", "native-tls"] }
+# Only the timer used for the download stall timeout; the runtime itself is
+# already provided by Tauri/reqwest.
+tokio = { version = "1", features = ["time"] }
 
 # Ad blocking reaches the WebView2 COM API directly because the portable Tauri
 # resource-request hook is never invoked by the current runtime. Versions match

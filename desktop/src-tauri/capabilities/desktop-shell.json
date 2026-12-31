@@ -28,6 +28,7 @@
     "allow-browser-download-list",
     "allow-browser-download-pause",
     "allow-browser-download-resume",
-    "allow-browser-download-cancel"
+    "allow-browser-download-cancel",
+    "allow-browser-adblock-set"
   ]
 }
