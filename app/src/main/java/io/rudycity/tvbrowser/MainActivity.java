@@ -115,6 +115,7 @@ public final class MainActivity extends ComponentActivity {
     private final FullscreenSession<View> customFullscreen = new FullscreenSession<>();
     private FullscreenWindowState fullscreenWindow;
     private boolean activityPaused;
+    private McpSettingsStore mcpSettings;
     private final LocalMcpPanel localMcp = new LocalMcpPanel();
     private int recoveryAttempts;
     private AlertDialog popupDialog;
@@ -140,6 +141,8 @@ public final class MainActivity extends ComponentActivity {
         updateSystemBars();
         profiles = new BrowserProfileManager(this);
         prefs = profiles.preferences(profiles.active().id);
+        mcpSettings = new McpSettingsStore(this);
+        localMcp.attachSettings(mcpSettings);
         setUpUi();
         setUpBrowser();
         String launch = getIntent() == null ? null : getIntent().getDataString();
@@ -1692,7 +1695,11 @@ public final class MainActivity extends ComponentActivity {
                 tvDevice,
                 cursorMode,
                 tabs.size(),
-                new ExtensionSettings(prefs).enabledCount()
+                new ExtensionSettings(prefs).enabledCount(),
+                mcpSettings != null && mcpSettings.hasCustomToken(),
+                mcpSettings == null || mcpSettings.keepAliveOnPause(),
+                mcpSettings != null && mcpSettings.autoStartTunnel(),
+                localMcp.isTunnelAvailable(this)
         );
     }
 
@@ -1852,6 +1859,19 @@ public final class MainActivity extends ComponentActivity {
                 }
                 @Override public void onShowAbout() {
                     showAboutDialog();
+                }
+                @Override public void onConfigureMcpSecrets() {
+                    localMcp.showSecretSettings(MainActivity.this, MainActivity.this::showSettingsDialog);
+                }
+                @Override public void onToggleMcpKeepAlive(boolean enabled) {
+                    if (mcpSettings != null) mcpSettings.setKeepAliveOnPause(enabled);
+                    toast(enabled ? "MCP stays alive in background" : "MCP stops on app pause");
+                    showSettingsDialog();
+                }
+                @Override public void onToggleMcpAutoTunnel(boolean enabled) {
+                    if (mcpSettings != null) mcpSettings.setAutoStartTunnel(enabled);
+                    toast(enabled ? "Cloudflare tunnel will auto-start" : "Cloudflare tunnel manual only");
+                    showSettingsDialog();
                 }
             })) {
                 return;
@@ -3285,7 +3305,7 @@ public final class MainActivity extends ComponentActivity {
 
     @Override protected void onPause() {
         activityPaused = true;
-        localMcp.stop();
+        if (!localMcp.shouldKeepAliveOnPause()) localMcp.stop();
         updateEdgeGestures();
         hideFullscreen();
         if (engine != null) engine.onPause();

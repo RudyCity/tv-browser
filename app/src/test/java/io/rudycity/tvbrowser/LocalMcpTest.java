@@ -163,4 +163,43 @@ public class LocalMcpTest {
         } finally { s.stop(); }
     }
 
+    @Test public void tunnelHostAllowlistPreservesBearerAndOriginGuards() throws Exception {
+        LocalMcpServer s = new LocalMcpServer();
+        try {
+            String tunnelHost = "qa-session-1.trycloudflare.com";
+            assertTrue(post(s, s.token(), tunnelHost, null, null, INIT).startsWith("HTTP/1.1 403"));
+            s.setAllowedTunnelHost("evil.example.com");
+            assertNull(s.allowedTunnelHost());
+            s.setAllowedTunnelHost(tunnelHost);
+            assertEquals(tunnelHost, s.allowedTunnelHost());
+            assertTrue(post(s, null, tunnelHost, null, null, INIT).startsWith("HTTP/1.1 401"));
+            assertTrue(post(s, "wrong", tunnelHost, null, null, INIT).startsWith("HTTP/1.1 401"));
+            assertTrue(post(s, s.token(), tunnelHost, "https://" + tunnelHost, null, INIT).startsWith("HTTP/1.1 403"));
+            assertTrue(post(s, s.token(), "other-host.trycloudflare.com", null, null, INIT).startsWith("HTTP/1.1 403"));
+            assertTrue(data(post(s, s.token(), tunnelHost, null, null, INIT)).has("result"));
+            s.setAllowedTunnelHost(null);
+            assertNull(s.allowedTunnelHost());
+            assertTrue(post(s, s.token(), tunnelHost, null, LocalMcpProtocol.VERSION, LIST).startsWith("HTTP/1.1 403"));
+        } finally { s.stop(); }
+        assertNull(s.allowedTunnelHost());
+    }
+    @Test public void customConfiguredTokenIsEnforcedAndInvalidRejected() throws Exception {
+        String custom = "custom_mcp_bearer_secret_0123456789ABCDEF";
+        LocalMcpServer s = new LocalMcpServer(custom);
+        try {
+            assertEquals(custom, s.token());
+            String host = URI.create(s.endpoint()).getAuthority();
+            assertTrue(post(s, "wrong", host, null, null, INIT).startsWith("HTTP/1.1 401"));
+            assertTrue(data(post(s, custom, host, null, null, INIT)).has("result"));
+        } finally { s.stop(); }
+        LocalMcpServer ephemeral = new LocalMcpServer("   ");
+        try {
+            assertEquals(64, ephemeral.token().length());
+            assertNotEquals(custom, ephemeral.token());
+        } finally { ephemeral.stop(); }
+        try {
+            new LocalMcpServer("short-key");
+            fail("Expected IllegalArgumentException for short token");
+        } catch (IllegalArgumentException expected) {}
+    }
 }

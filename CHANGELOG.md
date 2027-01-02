@@ -8,6 +8,26 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) dan pe
 ### Changed
 - Native Chromium build tooling: a read-only aggregate host preflight now reports physical-resource uncertainty under WSL; the unreviewed pinned third-party recipe stops before downloads or upstream execution. Existing Android WebView/Gecko APKs and version 0.8.25 remain unchanged.
 
+## [0.8.48] - 2027-01-02
+
+### Added
+- MCP & RTunnel configuration in Settings (`app/src/main/java/io/rudycity/tvbrowser/McpConfigPolicy.java`, `app/src/main/java/io/rudycity/tvbrowser/McpSettingsStore.java`, `app/src/test/java/io/rudycity/tvbrowser/McpConfigPolicyTest.java`, `engine-api/src/main/java/io/rudycity/tvbrowser/BrowserChrome.java`, `compose-ui/src/main/java/io/rudycity/tvbrowser/compose/BrowserSettingsDialog.kt`, `app/src/main/java/io/rudycity/tvbrowser/MainActivity.java`): adds an `MCP & TUNNEL` section to `Settings` for managing an optional custom MCP bearer secret key (32–256 printable ASCII chars, generate/save/clear, encrypted via Android Keystore AES-256-GCM in a dedicated `mcp_settings` prefs file on API 23+), toggling background keep-alive (`onPause()`), and toggling opt-in auto-start for the credential-free `trycloudflare.com` quick tunnel when `:rtunnel` is available.
+
+### Changed
+- Server & panel settings integration (`app/src/main/java/io/rudycity/tvbrowser/LocalMcpServer.java`, `app/src/main/java/io/rudycity/tvbrowser/LocalMcpPanel.java`, `app/src/main/java/io/rudycity/tvbrowser/LocalMcpProtocol.java`, `app/src/test/java/io/rudycity/tvbrowser/LocalMcpTest.java`, `docs/LOCAL_MCP.md`, `README.md`): `LocalMcpServer` accepts an optional validated custom bearer secret (reusing `McpConfigPolicy.generateHexToken()` when blank), `LocalMcpPanel` applies saved keep-alive and auto-tunnel settings plus provides the `FLAG_SECURE` secret dialog, and `serverInfo.version` advances to `0.8.48`.
+
+Android versionCode 60.
+
+## [0.8.47] - 2027-01-02
+
+### Added
+- Opt-in RTunnel Cloudflare quick tunnel integration for `gecko` and `preview` (WebView) flavors (`settings.gradle`, `gecko-build/settings.gradle`, `app/build.gradle`, `app/src/preview/AndroidManifest.xml`, `gecko-build/gradle/verification-metadata.xml`, `app/src/main/java/io/rudycity/tvbrowser/McpTunnelBridge.java`, `app/src/main/java/io/rudycity/tvbrowser/McpTunnelPolicy.java`, `app/src/rtunnel/java/io/rudycity/tvbrowser/McpTunnelBridgeFactory.java`, `app/src/noRtunnel/java/io/rudycity/tvbrowser/McpTunnelBridgeFactory.java`, `app/src/test/java/io/rudycity/tvbrowser/McpTunnelPolicyTest.java`, `.github/workflows/android-apk.yml`, `.github/workflows/android-gecko.yml`): integrates private `github.com/RudyCity/rtunnel` (`0.2.1`, pinned commit `586f1091edf6138b63c05ec5a226531bcd0380dc`) via `-PrudyRtunnelDir` / `RTUNNEL_DIR` or `mavenLocal()` fallback with safe `noRtunnel` bridge on `legacy` (API 19), `onDemandGecko`, and unconfigured CI builds.
+
+### Changed
+- MCP server, panel, and keep-alive lifecycle (`app/src/main/java/io/rudycity/tvbrowser/LocalMcpServer.java`, `app/src/main/java/io/rudycity/tvbrowser/LocalMcpProtocol.java`, `app/src/main/java/io/rudycity/tvbrowser/LocalMcpPanel.java`, `app/src/main/java/io/rudycity/tvbrowser/MainActivity.java`, `app/src/test/java/io/rudycity/tvbrowser/LocalMcpTest.java`, `AGENTS.md`, `docs/LOCAL_MCP.md`, `README.md`): allows the exact active `trycloudflare.com` hostname reported by `TunnelService` while keeping constant-time bearer auth and `Origin` rejection; adds Start/Stop Cloudflare tunnel controls and public tunnel URL display in the `FLAG_SECURE` Connection details dialog; keeps the MCP server and tunnel alive across `MainActivity.onPause()` while running and tears down both on explicit Stop or `MainActivity.onDestroy()`; updates `serverInfo.version` to `0.8.47`.
+
+Android versionCode 59.
+
 ## [0.8.46] - 2027-01-02
 
 ### Changed

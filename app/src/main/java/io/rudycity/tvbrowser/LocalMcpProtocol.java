@@ -136,7 +136,7 @@ final class LocalMcpProtocol {
             initializing = true;
             return ok(id, object("protocolVersion", VERSION,
                 "capabilities", object("tools", object("listChanged", false)),
-                "serverInfo", object("name", "Rudy Browser Local MCP", "version", "0.8.30")));
+                "serverInfo", object("name", "Rudy Browser Local MCP", "version", "0.8.48")));
         }
         if (!VERSION.equals(version)) return error(id, -32602, "Protocol version header required");
         if ("notifications/initialized".equals(method) && notification && initializing && !ready) {

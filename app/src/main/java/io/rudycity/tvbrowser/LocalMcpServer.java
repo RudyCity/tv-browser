@@ -4,7 +4,6 @@ import java.io.*;
 import java.net.*;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
-import java.security.SecureRandom;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -17,15 +16,16 @@ final class LocalMcpServer {
     private final String token;
     private final ServerSocket listener;
     private volatile boolean running = true;
+    private volatile String allowedTunnelHost;
     private volatile Socket peer;
     private final Thread thread;
 
-    LocalMcpServer() throws IOException {
-        byte[] secret = new byte[32];
-        new SecureRandom().nextBytes(secret);
-        StringBuilder hex = new StringBuilder(64);
-        for (byte b : secret) hex.append(String.format(Locale.ROOT, "%02x", b & 255));
-        token = hex.toString();
+    LocalMcpServer() throws IOException { this(null); }
+
+    LocalMcpServer(String configuredToken) throws IOException {
+        String normalized = McpConfigPolicy.normalizeToken(configuredToken);
+        if (normalized == null) throw new IllegalArgumentException("Invalid MCP bearer secret");
+        token = normalized.isEmpty() ? McpConfigPolicy.generateHexToken() : normalized;
         listener = new ServerSocket();
         listener.bind(new InetSocketAddress(InetAddress.getByName("127.0.0.1"), 0), 2);
         thread = new Thread(this::serve, "rudy-local-mcp");
@@ -34,6 +34,11 @@ final class LocalMcpServer {
     }
 
     String endpoint() { return "http://127.0.0.1:" + listener.getLocalPort() + "/mcp"; }
+    int port() { return listener.getLocalPort(); }
+    void setAllowedTunnelHost(String host) {
+        allowedTunnelHost = running ? McpTunnelPolicy.sanitizeTunnelHost(host) : null;
+    }
+    String allowedTunnelHost() { return allowedTunnelHost; }
     String token() { return token; }
     boolean share(String origin) { return running && protocol.share(origin); }
     boolean share(String origin, String excerpt) { return running && protocol.share(origin, excerpt); }
@@ -46,6 +51,7 @@ final class LocalMcpServer {
 
     void stop() {
         running = false;
+        allowedTunnelHost = null;
         protocol.revoke();
         try { listener.close(); } catch (IOException ignored) {}
         Socket active = peer;
@@ -103,9 +109,9 @@ final class LocalMcpServer {
             headers.put(name, value.substring(split + 1).trim());
         }
         // Native MCP clients have no Origin. All browser origins (even localhost)
-        // are refused. An exact loopback Host defeats DNS rebinding.
+        // are refused. Host must match loopback or the active ephemeral tunnel host.
         if (headers.containsKey("origin")
-                || !("127.0.0.1:" + listener.getLocalPort()).equals(headers.get("host"))) {
+                || !McpTunnelPolicy.isAllowedHost(headers.get("host"), listener.getLocalPort(), allowedTunnelHost)) {
             reject(in, out, headers, 403); return;
         }
         String bearer = headers.get("authorization");

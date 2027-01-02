@@ -107,6 +107,10 @@ public interface BrowserChrome {
         public final boolean pointerMode;
         public final int openTabCount;
         public final int extensionCount;
+        public final boolean mcpHasCustomToken;
+        public final boolean mcpKeepAlive;
+        public final boolean mcpAutoStartTunnel;
+        public final boolean mcpTunnelAvailable;
 
         public SettingsState(boolean darkMode, boolean desktopMode, String engineMode,
                              String activeEngineName, boolean tvDevice, boolean pointerMode,
@@ -117,6 +121,15 @@ public interface BrowserChrome {
         public SettingsState(boolean darkMode, String themeMode, boolean desktopMode, String engineMode,
                              String activeEngineName, boolean tvDevice, boolean pointerMode,
                              int openTabCount, int extensionCount) {
+            this(darkMode, themeMode, desktopMode, engineMode, activeEngineName, tvDevice, pointerMode,
+                    openTabCount, extensionCount, false, true, false, false);
+        }
+
+        public SettingsState(boolean darkMode, String themeMode, boolean desktopMode, String engineMode,
+                             String activeEngineName, boolean tvDevice, boolean pointerMode,
+                             int openTabCount, int extensionCount,
+                             boolean mcpHasCustomToken, boolean mcpKeepAlive,
+                             boolean mcpAutoStartTunnel, boolean mcpTunnelAvailable) {
             this.darkMode = darkMode;
             this.themeMode = themeMode != null ? themeMode : (darkMode ? "dark" : "light");
             this.desktopMode = desktopMode;
@@ -126,6 +139,10 @@ public interface BrowserChrome {
             this.pointerMode = pointerMode;
             this.openTabCount = openTabCount;
             this.extensionCount = extensionCount;
+            this.mcpHasCustomToken = mcpHasCustomToken;
+            this.mcpKeepAlive = mcpKeepAlive;
+            this.mcpAutoStartTunnel = mcpAutoStartTunnel;
+            this.mcpTunnelAvailable = mcpTunnelAvailable;
         }
     }
 
@@ -140,6 +157,9 @@ public interface BrowserChrome {
         void onOpenExtensions();
         void onTogglePointerMode();
         void onShowAbout();
+        default void onConfigureMcpSecrets() {}
+        default void onToggleMcpKeepAlive(boolean enabled) {}
+        default void onToggleMcpAutoTunnel(boolean enabled) {}
     }
 
     final class TabItem {

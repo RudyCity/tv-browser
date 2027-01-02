@@ -11,6 +11,10 @@ dependencyResolutionManagement {
         google()
         mavenCentral()
         maven { url 'https://maven.mozilla.org/maven2/' }
+        // Optional local artifact published from private github.com/RudyCity/rtunnel.
+        mavenLocal {
+            content { includeGroup 'io.rudycity.rtunnel' }
+        }
     }
 }
 rootProject.name = 'rudy-browser-gecko'
@@ -19,6 +23,14 @@ project(':app').projectDir = file('../app')
 project(':engine-api').projectDir = file('../engine-api')
 project(':compose-ui').projectDir = file('../compose-ui')
 project(':engine-gecko').projectDir = file('../engine-gecko')
+def rtunnelDirPath = providers.gradleProperty('rudyRtunnelDir').orNull ?: System.getenv('RTUNNEL_DIR')
+if (rtunnelDirPath) {
+    def rtunnelDir = file(rtunnelDirPath)
+    if (new File(rtunnelDir, 'build.gradle.kts').isFile()) {
+        include ':rtunnel'
+        project(':rtunnel').projectDir = rtunnelDir
+    }
+}
 if (providers.gradleProperty("rudyOnDemandGecko").orNull == "true") {
     include ':gecko_feature'
     project(':gecko_feature').projectDir = file('../engine-gecko/delivery-feature')

@@ -1,10 +1,10 @@
 # Rudy Browser — Android phone, tablet and TV browser
 
-## Development 0.8.46 Beta: Local MCP prototype, Firefox popup actions, browser profiles, touch gestures and TV remote navigation
+## Development 0.8.48 Beta: MCP & RTunnel secrets in Settings, opt-in Cloudflare quick tunnel, Firefox popup actions, browser profiles, touch gestures and TV remote navigation
 
 [Rudy Browser 0.8.5 Beta](https://github.com/RudyCity/tv-browser) incorporates the overhauled Rudy Design System v2, modern edge-to-edge system bar insets (`.navigationBarsPadding()`), dynamic segmented Tab Manager, Unsplash-powered custom Home atmosphere with Speed Dial, and modernized dialogs.
 
-VersionName 0.8.46 / versionCode 58; no native Chromium AAR is bundled. Every change is recorded in [CHANGELOG.md](CHANGELOG.md).
+VersionName 0.8.48 / versionCode 60; no native Chromium AAR is bundled. Every change is recorded in [CHANGELOG.md](CHANGELOG.md).
 
 The redesigned chrome prioritizes webpage space, uses responsive TV controls with visible focus, and keeps tab selection and closing distinct. Compact layouts disclose secondary actions through the existing menu; the updated shell and menu copy support English and Indonesian. The existing customized home choices remain stored locally. Native build and physical input verification are pending.
 
@@ -12,11 +12,11 @@ Browser remote and keyboard shortcuts now use the public Android window callback
 
 The shared Android manifest now declares the standard `android.permission.ACCESS_NETWORK_STATE` permission. The Preview package, ABI policy, SDK support, and signing policy are unchanged. This correction is not a confirmed fix for the previously reported physical-device installer failure; build and installation verification are still pending.
 
-### Local MCP beta (foreground only)
+### Local MCP beta (keep-alive with optional RTunnel)
 
-Browser Tools > Local MCP starts a temporary native-client-only loopback endpoint. Connection details show an ephemeral bearer. An eligible normal example-domain HTTPS origin and optional user-prepared public excerpt (max 500 characters) require exact preview and one-time approval. A local client may queue one example HTTPS root proposal, but only the browser user's explicit Open & stop action can initiate normal navigation. Closing/backgrounding stops the listener. No automatic browser extraction or remote connector is included.
+Browser Tools > Local MCP starts a temporary loopback MCP endpoint (`127.0.0.1:<port>/mcp`) with an ephemeral 256-bit bearer (or an optional custom secret key saved via **Settings > MCP & TUNNEL** using Android Keystore AES-256-GCM on API 23+). On `gecko` and `preview` (WebView, API 26+, `arm64-v8a`/`x86_64`) builds packaged with the optional private [`RudyCity/rtunnel`](https://github.com/RudyCity/rtunnel) library (`0.2.1`, pinned `586f1091edf6138b63c05ec5a226531bcd0380dc`), users can start an opt-in Cloudflare quick tunnel (`trycloudflare.com`) directly from the panel or enable auto-start in Settings. Keep-alive across app switching is configurable in Settings (default on); background navigation remains blocked. An eligible normal example-domain HTTPS origin and optional user-prepared public excerpt (max 500 characters) require exact preview and one-time approval.
 
-See [Local MCP protocol and limitations](docs/LOCAL_MCP.md), including current ChatGPT custom MCP support and the secure tunnel compatibility gap for Android.
+Build with RTunnel locally using either `-PrudyRtunnelDir=<path-to-rtunnel>/rtunnel` or `./gradlew :rtunnel:publishToMavenLocal --offline` from `RudyCity/rtunnel` (CI uses `RTUNNEL_REPO_TOKEN` when configured; otherwise builds fall back to a no-op bridge). See [Local MCP protocol and limitations](docs/LOCAL_MCP.md).
 
 ### Firefox extension popup actions
 

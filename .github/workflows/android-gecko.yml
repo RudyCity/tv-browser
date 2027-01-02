@@ -48,8 +48,22 @@ jobs:
           gradle-version: '9.3.1'
       - name: Test strict ABI packaging policy
         run: python3 -m unittest discover -s scripts/tests -p test_gecko_abi_packaging.py
+      - name: Checkout private RTunnel library (optional)
+        if: ${{ secrets.RTUNNEL_REPO_TOKEN != '' }}
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: RudyCity/rtunnel
+          ref: 586f1091edf6138b63c05ec5a226531bcd0380dc
+          path: rtunnel-src
+          token: ${{ secrets.RTUNNEL_REPO_TOKEN }}
+          persist-credentials: false
       - name: Compile real GeckoView and build per-ABI debug APKs
-        run: gradle -p gecko-build --no-daemon -PrudyGeckoAbiSplits=true :app:testGeckoDebugUnitTest :app:assembleGeckoDebug :engine-gecko:assembleDebug
+        run: |
+          if [ -f "$GITHUB_WORKSPACE/rtunnel-src/rtunnel/build.gradle.kts" ]; then
+            gradle -p gecko-build --no-daemon -PrudyGeckoAbiSplits=true -PrudyRtunnelDir="$GITHUB_WORKSPACE/rtunnel-src/rtunnel" :app:testGeckoDebugUnitTest :app:assembleGeckoDebug :engine-gecko:assembleDebug
+          else
+            gradle -p gecko-build --no-daemon -PrudyGeckoAbiSplits=true :app:testGeckoDebugUnitTest :app:assembleGeckoDebug :engine-gecko:assembleDebug
+          fi
       - name: Reject universal or mixed-native-ABI output
         run: |
           set -euo pipefail

@@ -30,8 +30,22 @@ jobs:
           gradle-version: '8.7'
       - name: Verify pure Java engine policy
         run: bash scripts/test-policy.sh
+      - name: Checkout private RTunnel library (optional)
+        if: ${{ secrets.RTUNNEL_REPO_TOKEN != '' }}
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: RudyCity/rtunnel
+          ref: 586f1091edf6138b63c05ec5a226531bcd0380dc
+          path: rtunnel-src
+          token: ${{ secrets.RTUNNEL_REPO_TOKEN }}
+          persist-credentials: false
       - name: Test Kotlin Compose UI and legacy/modern Android variants
-        run: gradle --no-daemon :compose-ui:testDebugUnitTest testLegacyDebugUnitTest testPreviewDebugUnitTest assembleLegacyDebug assemblePreviewDebug
+        run: |
+          if [ -f "$GITHUB_WORKSPACE/rtunnel-src/rtunnel/build.gradle.kts" ]; then
+            gradle --no-daemon -PrudyRtunnelDir="$GITHUB_WORKSPACE/rtunnel-src/rtunnel" :compose-ui:testDebugUnitTest testLegacyDebugUnitTest testPreviewDebugUnitTest assembleLegacyDebug assemblePreviewDebug
+          else
+            gradle --no-daemon :compose-ui:testDebugUnitTest testLegacyDebugUnitTest testPreviewDebugUnitTest assembleLegacyDebug assemblePreviewDebug
+          fi
       - name: Verify APK signatures and distinct application IDs
         run: |
           set -euo pipefail

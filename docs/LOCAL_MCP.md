@@ -1,14 +1,22 @@
-# Local MCP beta
+# Local MCP & RTunnel beta
 
-Scope: Android foreground panel, off by default. The app opens a random-port listener bound to IPv4 loopback only after explicit Start. The user can review its endpoint and temporary 256-bit bearer in a protected dialog. Stop, close, or Activity pause revokes the session and closes the listener. No token, request, browser data or secret is logged. There is no background service or external listener.
+Scope: Android `Local MCP` panel, off by default. After explicit Start, the app opens a random-port listener bound to IPv4 loopback (`127.0.0.1:<port>`). On `gecko` and `preview` (WebView, API 26+, `arm64-v8a`/`x86_64`) builds packaged with `:rtunnel`, the user can also explicitly start an opt-in Cloudflare quick tunnel (`https://<sub>.trycloudflare.com`) backed by `TunnelService` from the private `github.com/RudyCity/rtunnel` repository (`0.2.1`, commit `586f1091edf6138b63c05ec5a226531bcd0380dc`). The session stays alive across `Activity` pause/backgrounding so the user can switch apps to connect an MCP client; explicit Stop or `Activity` destroy closes the listener and stops the tunnel. No token, request, browser data or secret is logged.
 
-A compatible native client uses the [MCP 2025-06-18 Streamable HTTP transport](https://modelcontextprotocol.io/specification/2025-06-18/basic/transports) at the displayed endpoint (POST /mcp only, JSON responses; GET and DELETE return 405). Use Authorization: Bearer with the temporary token, Content-Type: application/json, and Accept: application/json, text/event-stream. Origin is not accepted, and Host must exactly match the numeric loopback endpoint. The server negotiates protocol 2025-06-18, expects notifications/initialized next, and requires MCP-Protocol-Version: 2025-06-18 for subsequent requests. A single native client owns each temporary session; restart to reinitialize. The app does not implement the later revision or claim interoperability with a particular commercial MCP client.
+A compatible native client uses the [MCP 2025-06-18 Streamable HTTP transport](https://modelcontextprotocol.io/specification/2025-06-18/basic/transports) at the displayed endpoint (POST /mcp only, JSON responses; GET and DELETE return 405). Use Authorization: Bearer with the temporary token, Content-Type: application/json, and Accept: application/json, text/event-stream. Origin is not accepted. Host must exactly match the numeric loopback endpoint or — only while the RTunnel session reports `RUNNING` — the exact active `<sub>.trycloudflare.com` hostname (optional `:443`). The server negotiates protocol 2025-06-18, expects notifications/initialized next, and requires MCP-Protocol-Version: 2025-06-18 for subsequent requests. A single native client owns each temporary session; restart to reinitialize. The app does not implement the later revision or claim interoperability with a particular commercial MCP client.
 
 | Tool | Input | Output |
 | --- | --- | --- |
 | browser_health | Empty object | Local service running status only |
 | shared_page | Empty object | One reviewed origin and optional manually prepared excerpt, consumed on first read; otherwise an explicit error |
 | propose_navigation | One HTTPS example-domain root from the declared schema | A queued proposal, not navigation; one pending proposal at a time |
+
+## Settings & secret storage
+
+Settings > **MCP & TUNNEL** owns persistent MCP configuration in a dedicated `mcp_settings` preferences file (separate from browser profiles):
+
+- **MCP Secret Key:** optional custom bearer secret (32–256 printable ASCII characters, no whitespace). Saved encrypted with an Android Keystore `AES/GCM/NoPadding` 256-bit key on API 23+ (`FLAG_SECURE` dialog, autofill disabled, no personalized learning). Leaving it blank reverts to an auto-generated ephemeral 256-bit key per session. Unreadable ciphertext fails closed and falls back to ephemeral mode. Changes take effect on the next session start.
+- **Keep MCP Alive in Background:** default on; when off, `MainActivity.onPause()` stops the listener and tunnel.
+- **Auto-Start Cloudflare Tunnel:** default off; shown only on `gecko`/`preview` builds with `:rtunnel` and a compatible `libcloudflared.so`. Note: `:rtunnel` `0.2.1` supports credential-free `trycloudflare.com` quick tunnels only, so there is no Cloudflare account/named-tunnel token field.
 
 ## Explicit review
 

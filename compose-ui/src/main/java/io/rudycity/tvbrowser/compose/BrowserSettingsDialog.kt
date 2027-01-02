@@ -170,7 +170,47 @@ internal fun BrowserSettingsDialog(
             }
         }
 
-        // Section 3: Privacy & About
+        // Section 3: MCP & RTunnel Secrets
+        SettingsSectionTitle("MCP & TUNNEL")
+        Surface(
+            color = palette.surfaceContainerLow,
+            shape = RudyCorners.tile,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                SettingsNavRow(
+                    title = "MCP Secret Key",
+                    subtitle = if (state.mcpHasCustomToken) {
+                        "Custom key saved (Keystore encrypted)"
+                    } else {
+                        "Ephemeral 256-bit key per session"
+                    },
+                    icon = { RudyIcons.Lock(size = 18.dp, tint = palette.onSecondaryContainer) },
+                    onClick = {
+                        onDismiss()
+                        handler.onConfigureMcpSecrets()
+                    }
+                )
+                SettingsDivider()
+                SettingsSwitchRow(
+                    title = "Keep MCP Alive in Background",
+                    subtitle = "Stay running when switching apps until stopped",
+                    checked = state.mcpKeepAlive,
+                    onCheckedChange = { handler.onToggleMcpKeepAlive(it) }
+                )
+                if (state.mcpTunnelAvailable) {
+                    SettingsDivider()
+                    SettingsSwitchRow(
+                        title = "Auto-Start Cloudflare Tunnel",
+                        subtitle = "Credential-free trycloudflare.com quick tunnel via RTunnel",
+                        checked = state.mcpAutoStartTunnel,
+                        onCheckedChange = { handler.onToggleMcpAutoTunnel(it) }
+                    )
+                }
+            }
+        }
+
+        // Section 4: Privacy & About
         SettingsSectionTitle("PRIVACY & ABOUT")
         Surface(
             color = palette.dangerContainer,
