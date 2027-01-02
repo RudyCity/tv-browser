@@ -37,7 +37,7 @@ internal fun BrowserToolsManagerDialog(
 
     RudyBottomSheet(
         title = "Browser Tools",
-        subtitle = if (state.currentHost.isNotBlank()) "Page controls for ${state.currentHost}" else "Page view, media & engine controls",
+        subtitle = if (state.currentHost.isNotBlank()) "Page controls for ${state.currentHost}" else "Page view, media & site controls",
         icon = { RudyIcons.Tools(tint = palette.onPrimaryContainer, size = 20.dp) },
         onDismiss = onDismiss,
         swipeDismissEnabled = true
@@ -211,7 +211,7 @@ internal fun BrowserToolsManagerDialog(
             }
         }
 
-        SectionTitle("ENGINE & PREFERENCES")
+        SectionTitle("PAGE MODE & MEMORY")
 
         Surface(
             color = palette.surfaceContainerLow,
@@ -219,82 +219,12 @@ internal fun BrowserToolsManagerDialog(
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = RudySpacing.md, vertical = RudySpacing.md),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(end = RudySpacing.sm)
-                    ) {
-                        Text(
-                            "Rendering Engine",
-                            style = RudyEmphasizedTypography.titleSmall,
-                            color = palette.foreground
-                        )
-                        Text(
-                            state.engineName,
-                            style = RudyTypography.bodySmall,
-                            color = palette.accent,
-                            fontWeight = FontWeight.Medium
-                        )
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .clip(RudyCorners.control)
-                            .background(palette.primaryContainer, RudyCorners.control)
-                            .clickable {
-                                onDismiss()
-                                handler.onChangeEngine()
-                            }
-                            .padding(horizontal = RudySpacing.md, vertical = 12.dp)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(RudySpacing.xs)
-                        ) {
-                            RudyIcons.Reload(size = 15.dp, tint = palette.onPrimaryContainer)
-                            Text(
-                                "Switch",
-                                style = RudyEmphasizedTypography.labelMedium,
-                                color = palette.onPrimaryContainer
-                            )
-                        }
-                    }
-                }
-
-                HairlineDivider()
-
                 SettingToggleRow(
                     title = "Desktop Site Mode",
                     subtitle = "Request full desktop web version",
                     checked = state.desktopMode,
                     onCheckedChange = { handler.onToggleDesktop(it) }
                 )
-
-                HairlineDivider()
-
-                SettingToggleRow(
-                    title = "Dark Browser Chrome",
-                    subtitle = "Cool-slate high-contrast palette",
-                    checked = state.darkTheme,
-                    onCheckedChange = { handler.onToggleDarkMode(it) }
-                )
-
-                if (state.tvDevice) {
-                    HairlineDivider()
-                    SettingToggleRow(
-                        title = "TV Remote Pointer",
-                        subtitle = "Virtual cursor for Android TV remote",
-                        checked = state.cursorMode,
-                        onCheckedChange = { handler.onTogglePointerMode() }
-                    )
-                }
 
                 HairlineDivider()
 
@@ -308,27 +238,6 @@ internal fun BrowserToolsManagerDialog(
                     }
                 )
             }
-        }
-
-        SectionTitle("PRIVACY & DATA")
-
-        Surface(
-            color = palette.dangerContainer,
-            shape = RudyCorners.tile,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            SettingActionRow(
-                title = "Clear Browsing Data",
-                subtitle = "History, cache, cookies and offline storage",
-                icon = { RudyIcons.Trash(size = 18.dp, tint = palette.onDangerContainer) },
-                titleColor = palette.onDangerContainer,
-                subtitleColor = palette.onDangerContainer.copy(alpha = 0.80f),
-                iconContainerColor = palette.danger.copy(alpha = 0.18f),
-                onClick = {
-                    onDismiss()
-                    handler.onClearBrowsingData()
-                }
-            )
         }
 
         Spacer(modifier = Modifier.height(RudySpacing.md))

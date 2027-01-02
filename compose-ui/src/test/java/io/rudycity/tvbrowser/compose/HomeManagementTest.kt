@@ -169,6 +169,26 @@ class HomeManagementTest {
         assertEquals(1, remaining.size)
         assertEquals("https://beta.example", remaining[0].url)
     }
+
+    @Test
+    fun searchEnginePersistenceAndInputResolution() {
+        assertEquals(HomeSearchEngine.GOOGLE, HomeStorage.loadSearchEngine(mockPrefs))
+        HomeStorage.saveSearchEngine(mockPrefs, HomeSearchEngine.DUCKDUCKGO)
+        assertEquals(HomeSearchEngine.DUCKDUCKGO, HomeStorage.loadSearchEngine(mockPrefs))
+        assertEquals(HomeSearchEngine.GOOGLE, HomeSearchEngine.fromId("unknown"))
+
+        assertEquals(null, HomeStorage.resolveSearchInput(HomeSearchEngine.GOOGLE, "   "))
+        assertEquals("https://example.org", HomeStorage.resolveSearchInput(HomeSearchEngine.GOOGLE, "https://example.org"))
+        assertEquals("https://kotlinlang.org", HomeStorage.resolveSearchInput(HomeSearchEngine.DUCKDUCKGO, "kotlinlang.org"))
+        assertEquals(
+            "https://duckduckgo.com/?q=android+compose",
+            HomeStorage.resolveSearchInput(HomeSearchEngine.DUCKDUCKGO, "android compose")
+        )
+        assertEquals(
+            "https://en.wikipedia.org/w/index.php?search=Jetpack+Compose",
+            HomeStorage.resolveSearchInput(HomeSearchEngine.WIKIPEDIA, "Jetpack Compose")
+        )
+    }
 }
 
 /**

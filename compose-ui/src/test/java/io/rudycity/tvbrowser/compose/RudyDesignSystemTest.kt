@@ -109,5 +109,8 @@ class RudyDesignSystemTest {
         assertTrue(RudyDimensions.sheetMaxWidth.value >= 600f)
         assertTrue(RudyCorners.groupedItem(0, 3) != RudyCorners.groupedItem(1, 3))
         assertTrue(RudyCorners.groupedItem(1, 3) != RudyCorners.groupedItem(2, 3))
+        assertTrue(RudyMotion.defaultSpatialOrSnap<Float>(true) is androidx.compose.animation.core.SnapSpec)
+        assertTrue(RudyMotion.defaultEffectsOrSnap<Float>(true) is androidx.compose.animation.core.SnapSpec)
+        assertTrue(RudyMotion.defaultSpatialOrSnap<Float>(false) is androidx.compose.animation.core.SpringSpec)
     }
 }

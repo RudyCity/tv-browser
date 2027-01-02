@@ -8,6 +8,47 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) dan pe
 ### Changed
 - Native Chromium build tooling: a read-only aggregate host preflight now reports physical-resource uncertainty under WSL; the unreviewed pinned third-party recipe stops before downloads or upstream execution. Existing Android WebView/Gecko APKs and version 0.8.25 remain unchanged.
 
+## [0.8.46] - 2027-01-02
+
+### Changed
+- Deduplicated Settings and Browser Tools (`compose-ui/src/main/java/io/rudycity/tvbrowser/compose/BrowserToolsManagerDialog.kt`, `compose-ui/src/main/java/io/rudycity/tvbrowser/compose/BrowserSettingsDialog.kt`): removed duplicate Rendering Engine, Dark Browser Chrome, TV Remote Pointer, and Clear Browsing Data controls from `Browser Tools` (renaming its remaining section to `PAGE MODE & MEMORY` with `Desktop Site Mode` and `Memory & Inactive Tabs`), removed duplicate `Desktop Mode` and `Manage Extensions` (already in the main menu) from `Settings`, and elevated `Settings`' `Clear Browsing Data` row to `dangerContainer`/`onDangerContainer` with `RudyIcons.Trash`. `engine-api` interfaces remain unchanged. Reason: each setting now has a single clear owner instead of appearing in multiple sheets with inconsistent labels.
+
+Android versionCode 58.
+
+## [0.8.45] - 2027-01-02
+
+### Changed
+- M3E audit polish (`compose-ui/src/main/java/io/rudycity/tvbrowser/compose/RudyDesignSystem.kt`, `BrowserGestureUi.kt`, `RudyBottomSheet.kt`, `ComposeBrowserHome.kt`, `RudyDesignSystemTest.kt`):
+  - Raised the remaining four `44.dp` buttons in `AddEditQuickSiteDialog` and `CustomizeHomeDialog` to `48.dp` (`RudyDimensions.touchTarget`).
+  - Replaced all five remaining `tween(...)` calls in `ComposeBrowserHome.kt` with `RudyMotion.defaultEffectsOrSnap` / `defaultSpatialOrSnap`.
+  - Added `LocalReducedMotion` reading `Settings.Global.ANIMATOR_DURATION_SCALE == 0f` and subtle `LocalHapticFeedback` detents on search engine chip switches, row swipe reveals, and bottom-sheet dismiss commits.
+  - Changed the Home search engine selector row to a centered `FlowRow` so the fifth chip (`Wikipedia`) no longer clips at the right edge on `1080×2400` phones.
+  - Verified Light, Dark, `200%` font scale, and `1280×800` tablet layouts on `rudy_shot`.
+
+Android versionCode 57.
+
+## [0.8.44] - 2027-01-02
+
+### Changed
+- Search-engine-focused Home redesign (`compose-ui/src/main/java/io/rudycity/tvbrowser/compose/ComposeBrowserHome.kt`, `compose-ui/src/test/java/io/rudycity/tvbrowser/compose/HomeManagementTest.kt`): replaced the duplicate top header/date card and passive search trigger with a quiet top-right Customize button and a centered hero search zone featuring the Rudy mark, live `BasicTextField` search pill with clear/search buttons, and interactive profile-persisted engine selector chips (Google, DuckDuckGo, Bing, Brave, Wikipedia). `HomeStorage.resolveSearchInput` routes bare domains and explicit URLs directly and encodes queries for the selected engine. Reason: makes search the primary Home focal point without removing Favorites, Recent Visits, Bookmarks, or Customize Home controls.
+
+Android versionCode 56.
+
+## [0.8.43] - 2027-01-02
+
+### Changed
+- Interactive header swipe-down dismissal for modal bottom sheets (`compose-ui/src/main/java/io/rudycity/tvbrowser/compose/RudyBottomSheet.kt`, `compose-ui/src/main/java/io/rudycity/tvbrowser/compose/BrowserGestureUi.kt`, `compose-ui/src/main/java/io/rudycity/tvbrowser/compose/BrowserExtensionManagerDialog.kt`, `compose-ui/src/main/java/io/rudycity/tvbrowser/compose/ComposeBrowserHome.kt`, `compose-ui/src/test/java/io/rudycity/tvbrowser/compose/RowSwipeRevealPolicyTest.kt`): expanded swipe-down-to-close from the bare drag handle to the entire sheet header (never intercepting body scroll), added live finger-tracking vertical translation with `RudyMotion.defaultSpatial()` rebound and proportional scrim fade, enabled `swipeDismissEnabled = true` on Extensions and Customize Home (keeping `AddEditQuickSiteDialog` draft-protected), and added `SheetDismissPolicy` unit tests. Reason: users expect the sheet to visibly follow a downward header drag and snap back or close cleanly.
+
+Android versionCode 55.
+
+## [0.8.42] - 2027-01-02
+
+### Fixed
+- Fast right-swipe interception (`compose-ui/src/main/java/io/rudycity/tvbrowser/compose/BrowserGestureUi.kt`): moved `.pointerInput(...)` before `.graphicsLayer { translationX = offsetPx.value }` so drag coordinates stay in stationary space, and switched the gesture loop to `PointerEventPass.Initial` so fast right-swipes cancel inner `clickable` handlers instead of selecting the tab and dismissing the sheet (caught on `rudy_shot` API 35).
+- Home action bar clipping (`compose-ui/src/main/java/io/rudycity/tvbrowser/compose/ComposeBrowserHome.kt`): replaced the horizontally overflowing `widthIn(min = 100.dp)` compact row (which clipped `"History"` to `"Hi"` on 1080×2400 phones) with equal-width stacked icon-above-label segments on compact viewports and tonal `surfaceContainerLow` / `RudyCorners.hero`.
+
+Android versionCode 54.
+
 ## [0.8.41] - 2027-01-02
 
 ### Changed

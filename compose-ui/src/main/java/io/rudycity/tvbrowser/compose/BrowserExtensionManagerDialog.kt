@@ -50,6 +50,7 @@ internal fun BrowserExtensionManagerDialog(
         badgeText = "$enabledCount / ${items.size} ON",
         icon = { RudyIcons.Extension(tint = palette.accent, size = 20.dp) },
         onDismiss = onDismiss,
+        swipeDismissEnabled = true,
         footer = {
             Row(
                 modifier = Modifier.fillMaxWidth(),

@@ -32,6 +32,20 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import java.net.URLEncoder
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -69,7 +83,6 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalDensity
@@ -166,8 +179,27 @@ internal data class HomePreferences(
     val showBookmarks: Boolean = true
 )
 
+internal enum class HomeSearchEngine(
+    val id: String,
+    val label: String,
+    val shortMark: String,
+    val searchPrefix: String
+) {
+    GOOGLE("google", "Google", "G", "https://www.google.com/search?q="),
+    DUCKDUCKGO("duckduckgo", "DuckDuckGo", "D", "https://duckduckgo.com/?q="),
+    BING("bing", "Bing", "B", "https://www.bing.com/search?q="),
+    BRAVE("brave", "Brave", "Br", "https://search.brave.com/search?q="),
+    WIKIPEDIA("wikipedia", "Wikipedia", "W", "https://en.wikipedia.org/w/index.php?search=");
+
+    companion object {
+        fun fromId(id: String?): HomeSearchEngine =
+            entries.firstOrNull { it.id.equals(id, ignoreCase = true) } ?: GOOGLE
+    }
+}
+
 internal object HomeStorage {
     private const val PREF_SPEED_DIAL = "home_speed_dial_v2"
+    private const val PREF_SEARCH_ENGINE = "home_search_engine"
     private const val PREF_SHOW_SPEED_DIAL = "home_show_speed_dial"
     private const val PREF_SHOW_SHORTCUT_PILLS = "home_show_shortcut_pills"
     private const val PREF_SHOW_HISTORY = "home_show_recent_history"
@@ -183,6 +215,31 @@ internal object HomeStorage {
         QuickSite("ddg", "DuckDuckGo", "duckduckgo.com", "https://duckduckgo.com/", "DDG"),
         QuickSite("x", "X (Twitter)", "x.com", "https://x.com/", "X")
     )
+
+    fun loadSearchEngine(prefs: SharedPreferences): HomeSearchEngine {
+        return HomeSearchEngine.fromId(prefs.getString(PREF_SEARCH_ENGINE, HomeSearchEngine.GOOGLE.id))
+    }
+
+    fun saveSearchEngine(prefs: SharedPreferences, engine: HomeSearchEngine) {
+        prefs.edit().putString(PREF_SEARCH_ENGINE, engine.id).apply()
+    }
+
+    fun resolveSearchInput(engine: HomeSearchEngine, input: String): String? {
+        val trimmed = input.trim()
+        if (trimmed.isEmpty()) return null
+        if (trimmed.startsWith("https://", ignoreCase = true) ||
+            trimmed.startsWith("http://", ignoreCase = true)
+        ) {
+            return trimmed
+        }
+        val looksLikeDomain = !trimmed.contains(' ') &&
+            trimmed.contains('.') &&
+            trimmed.length >= 4 &&
+            !trimmed.startsWith('.') &&
+            !trimmed.endsWith('.')
+        if (looksLikeDomain) return "https://$trimmed"
+        return engine.searchPrefix + URLEncoder.encode(trimmed, "UTF-8")
+    }
 
     fun loadSpeedDial(prefs: SharedPreferences): List<QuickSite> {
         val raw = prefs.getString(PREF_SPEED_DIAL, null) ?: return defaultSites
@@ -395,26 +452,29 @@ internal fun RudyHomeContent(
     val palette = RudyTheme.palette
 
     var speedDialSites by remember(refreshSignal) { mutableStateOf(HomeStorage.loadSpeedDial(prefs)) }
+    var searchEngine by remember(refreshSignal) { mutableStateOf(HomeStorage.loadSearchEngine(prefs)) }
     var homePrefs by remember(refreshSignal) { mutableStateOf(HomeStorage.loadPreferences(prefs)) }
     var recentHistory by remember(refreshSignal) { mutableStateOf(HomeStorage.loadRecentHistory(prefs, 4)) }
     var bookmarks by remember(refreshSignal) { mutableStateOf(HomeStorage.loadBookmarks(prefs, 4)) }
     var activeWallpaper by remember(refreshSignal) { mutableStateOf(prefs.getString("home_wallpaper", "nordic_aurora") ?: "nordic_aurora") }
+    var searchQuery by remember { mutableStateOf("") }
 
     // Dialog sheets
     var showCustomizeSheet by remember { mutableStateOf(false) }
     var editingSite by remember { mutableStateOf<QuickSite?>(null) }
     var isAddingNewSite by remember { mutableStateOf(false) }
 
+    val reducedMotion = LocalReducedMotion.current
     var entered by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { entered = true }
     val entranceAlpha by animateFloatAsState(
-        targetValue = if (entered) 1f else 0f,
-        animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+        targetValue = if (entered || reducedMotion) 1f else 0f,
+        animationSpec = RudyMotion.defaultEffectsOrSnap(reducedMotion),
         label = "homeAlpha"
     )
     val entranceOffset by animateFloatAsState(
-        targetValue = if (entered) 0f else 8f,
-        animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+        targetValue = if (entered || reducedMotion) 0f else 8f,
+        animationSpec = RudyMotion.defaultSpatialOrSnap(reducedMotion),
         label = "homeOffset"
     )
 
@@ -457,15 +517,16 @@ internal fun RudyHomeContent(
 
             override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
                 if (!refreshingState && pullAnim.value > 0f) {
+                    val pullSpec = RudyMotion.defaultSpatialOrSnap<Float>(reducedMotion)
                     if (pullAnim.value >= triggerPx) {
                         refreshing = true
-                        pullAnim.animateTo(restingPx, tween(180, easing = FastOutSlowInEasing))
+                        pullAnim.animateTo(restingPx, pullSpec)
                         delay(750)
                         onPullRefresh()
-                        pullAnim.animateTo(0f, tween(220, easing = FastOutSlowInEasing))
+                        pullAnim.animateTo(0f, pullSpec)
                         refreshing = false
                     } else {
-                        pullAnim.animateTo(0f, tween(180, easing = FastOutSlowInEasing))
+                        pullAnim.animateTo(0f, pullSpec)
                     }
                 }
                 return Velocity.Zero
@@ -517,24 +578,35 @@ internal fun RudyHomeContent(
                         translationY = entranceOffset
                     }
             ) {
-                // Header Bar with Brand Wordmark & Customize Action Button
-                HomeHeaderBar(
-                    hasWallpaper = false,
+                // Minimal top utility row: keep focus on the centered search engine below
+                HomeTopUtilityRow(
                     onCustomizeClick = { showCustomizeSheet = true }
                 )
 
-                Spacer(Modifier.height(RudySpacing.lg))
+                Spacer(Modifier.height(if (wide) 52.dp else 40.dp))
 
-                // Search Omnibox Trigger
-                AddressTriggerButton(
-                    onClick = actions::focusAddress,
-                    hasWallpaper = false,
+                // Hero Search Engine Zone
+                HomeSearchHero(
+                    query = searchQuery,
+                    onQueryChange = { searchQuery = it },
+                    selectedEngine = searchEngine,
+                    onSelectEngine = { engine ->
+                        searchEngine = engine
+                        HomeStorage.saveSearchEngine(prefs, engine)
+                    },
+                    onSubmit = {
+                        val target = HomeStorage.resolveSearchInput(searchEngine, searchQuery)
+                        if (target != null) {
+                            searchQuery = ""
+                            actions.openWebsite(target)
+                        }
+                    },
                     wide = wide
                 )
 
-                // Action Shortcut Pills (New Tab, Private, Bookmarks, History)
+                // Compact Quick Access Strip
                 if (homePrefs.showShortcutPills) {
-                    Spacer(Modifier.height(RudySpacing.md))
+                    Spacer(Modifier.height(RudySpacing.lg))
                     HomeActionPillsRow(
                         actions = actions,
                         hasWallpaper = false,
@@ -542,7 +614,7 @@ internal fun RudyHomeContent(
                     )
                 }
 
-                Spacer(Modifier.height(RudySpacing.xl))
+                Spacer(Modifier.height(RudySpacing.xxl))
 
                 // Speed Dial / Quick Sites Section
                 if (homePrefs.showSpeedDial) {
@@ -691,71 +763,22 @@ internal fun RudyHomeContent(
 }
 
 /**
- * Top brand hero header row with greeting, dynamic date, brand mark, and Customize button.
+ * Quiet top utility row so the centered search engine remains the single focal anchor.
  */
 @Composable
-private fun HomeHeaderBar(
-    hasWallpaper: Boolean,
+private fun HomeTopUtilityRow(
     onCustomizeClick: () -> Unit
 ) {
     val palette = RudyTheme.palette
-    val formattedDate = remember {
-        try {
-            java.text.SimpleDateFormat("EEEE, MMM d", java.util.Locale.getDefault()).format(java.util.Date())
-        } catch (_: Exception) {
-            "Home"
-        }
-    }
-
     Row(
         modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
+        horizontalArrangement = Arrangement.End,
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            modifier = Modifier.weight(1f).padding(end = RudySpacing.sm),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(RudySpacing.md)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(46.dp)
-                    .clip(RoundedCornerShape(13.dp))
-                    .background(palette.omnibox)
-                    .border(RudyDimensions.hairline, palette.outlineSubtle,
-                        RoundedCornerShape(13.dp)),
-                contentAlignment = Alignment.Center
-            ) {
-                RudyIcons.RudyMark(size = 34.dp)
-            }
-
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "Rudy Browser",
-                    style = RudyTypography.titleMedium.copy(
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = (-0.3).sp
-                    ),
-                    color = palette.foreground,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = formattedDate,
-                    style = RudyTypography.labelMedium.copy(
-                        fontWeight = FontWeight.Medium,
-                        letterSpacing = 0.1.sp
-                    ),
-                    color = palette.muted,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-
-        // Sleek Customize Pill Button
         Surface(
             onClick = onCustomizeClick,
             shape = RudyCorners.omnibox,
-            color = if (hasWallpaper) palette.scrim else palette.secondaryContainer,
+            color = palette.surfaceContainerLow,
             shadowElevation = 0.dp,
             modifier = Modifier.heightIn(min = RudyDimensions.touchTarget)
         ) {
@@ -766,13 +789,14 @@ private fun HomeHeaderBar(
             ) {
                 RudyIcons.Sliders(
                     size = 15.dp,
-                    tint = if (hasWallpaper) Color.White else palette.onSecondaryContainer
+                    tint = palette.muted
                 )
                 Text(
                     text = stringResource(R.string.rui_customize),
                     style = RudyEmphasizedTypography.labelMedium,
-                    color = if (hasWallpaper) Color.White else palette.onSecondaryContainer,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis
+                    color = palette.foreground,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
@@ -780,60 +804,205 @@ private fun HomeHeaderBar(
 }
 
 /**
- * Interactive Address/Search trigger styled like a modern ambient command bar.
+ * Centered search-engine hero: Rudy mark + wordmark, live search input with filled Go button,
+ * and interactive profile-persisted engine selector chips.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun AddressTriggerButton(
-    onClick: () -> Unit,
-    hasWallpaper: Boolean,
+private fun HomeSearchHero(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    selectedEngine: HomeSearchEngine,
+    onSelectEngine: (HomeSearchEngine) -> Unit,
+    onSubmit: () -> Unit,
     wide: Boolean
 ) {
     val palette = RudyTheme.palette
-    val interactionSource = remember { MutableInteractionSource() }
-    val addressLabel = stringResource(R.string.rui_address)
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    val haptic = LocalHapticFeedback.current
+    var hasFocus by remember { mutableStateOf(false) }
+    val searchBorderColor = if (hasFocus) palette.accent else palette.outlineSubtle.copy(alpha = 0.65f)
 
-    Surface(
-        onClick = onClick,
-        interactionSource = interactionSource,
-        shape = RudyCorners.omnibox,
-        color = if (hasWallpaper) palette.scrim else palette.surfaceContainerHigh,
-        shadowElevation = 0.dp,
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .height(56.dp)
-            .rudyInteractiveFeedback(interactionSource, RudyCorners.omnibox)
-            .semantics { contentDescription = addressLabel }
+            .widthIn(max = if (wide) 640.dp else 560.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Row(
+        RudyIcons.RudyMark(size = if (wide) 56.dp else 50.dp)
+        Spacer(Modifier.height(RudySpacing.sm))
+        Text(
+            text = "Rudy Browser",
+            style = RudyEmphasizedTypography.headlineSmall.copy(letterSpacing = (-0.4).sp),
+            color = palette.foreground,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Spacer(Modifier.height(RudySpacing.xs))
+        Text(
+            text = "Search with ${selectedEngine.label}",
+            style = RudyTypography.bodySmall,
+            color = palette.muted,
+            maxLines = 1
+        )
+
+        Spacer(Modifier.height(RudySpacing.lg))
+
+        // Live Interactive Search Pill
+        Surface(
+            shape = RudyCorners.omnibox,
+            color = palette.surfaceContainerHigh,
+            border = BorderStroke(
+                if (hasFocus) RudyDimensions.focusStroke else RudyDimensions.hairline,
+                searchBorderColor
+            ),
+            shadowElevation = 0.dp,
             modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                .fillMaxWidth()
+                .height(60.dp)
         ) {
-            Box(
+            Row(
                 modifier = Modifier
-                    .size(32.dp)
-                    .clip(CircleShape)
-                    .background(palette.accent.copy(alpha = 0.15f)),
-                contentAlignment = Alignment.Center
+                    .fillMaxSize()
+                    .padding(start = RudySpacing.md, end = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(RudySpacing.sm)
             ) {
-                RudyIcons.Search(tint = palette.accent, size = 16.dp)
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(palette.primaryContainer),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = selectedEngine.shortMark,
+                        style = RudyEmphasizedTypography.labelLarge,
+                        color = palette.onPrimaryContainer
+                    )
+                }
+
+                BasicTextField(
+                    value = query,
+                    onValueChange = onQueryChange,
+                    singleLine = true,
+                    textStyle = RudyTypography.bodyLarge.copy(color = palette.foreground),
+                    cursorBrush = SolidColor(palette.accent),
+                    keyboardOptions = KeyboardOptions(
+                        imeAction = ImeAction.Search,
+                        keyboardType = KeyboardType.Text
+                    ),
+                    keyboardActions = KeyboardActions(
+                        onSearch = {
+                            focusManager.clearFocus()
+                            keyboard?.hide()
+                            onSubmit()
+                        }
+                    ),
+                    decorationBox = { innerTextField ->
+                        Box(
+                            modifier = Modifier.fillMaxWidth(),
+                            contentAlignment = Alignment.CenterStart
+                        ) {
+                            if (query.isEmpty()) {
+                                Text(
+                                    text = "Search ${selectedEngine.label} or enter URL",
+                                    style = RudyTypography.bodyMedium,
+                                    color = palette.muted,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            innerTextField()
+                        }
+                    },
+                    modifier = Modifier
+                        .weight(1f)
+                        .onFocusChanged { hasFocus = it.hasFocus }
+                        .semantics { contentDescription = "Search ${selectedEngine.label} or enter URL" }
+                )
+
+                if (query.isNotEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .size(RudyDimensions.touchTarget)
+                            .clip(CircleShape)
+                            .clickable { onQueryChange("") }
+                            .semantics { contentDescription = "Clear search query" },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        RudyIcons.Clear(size = 16.dp, tint = palette.muted)
+                    }
+                }
+
+                Box(
+                    modifier = Modifier
+                        .size(RudyDimensions.touchTarget)
+                        .clip(CircleShape)
+                        .background(if (query.isNotBlank()) palette.accent else palette.primaryContainer)
+                        .clickable {
+                            focusManager.clearFocus()
+                            keyboard?.hide()
+                            onSubmit()
+                        }
+                        .semantics { contentDescription = "Search" },
+                    contentAlignment = Alignment.Center
+                ) {
+                    RudyIcons.Search(
+                        size = 18.dp,
+                        tint = if (query.isNotBlank()) palette.onAccent else palette.onPrimaryContainer
+                    )
+                }
             }
+        }
 
-            Text(
-                text = stringResource(R.string.rui_home_browse),
-                style = RudyTypography.bodyMedium.copy(
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Normal
-                ),
-                color = if (hasWallpaper) Color.White.copy(alpha = 0.80f) else palette.muted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f)
-            )
+        Spacer(Modifier.height(RudySpacing.md))
 
-            RudyIcons.Forward(size = 20.dp, tint = palette.muted)
+        // Search Engine Selector Chips (FlowRow avoids edge clipping across narrow phones)
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(RudySpacing.sm, Alignment.CenterHorizontally),
+            verticalArrangement = Arrangement.spacedBy(RudySpacing.sm)
+        ) {
+            HomeSearchEngine.entries.forEach { engine ->
+                val selected = engine == selectedEngine
+                Surface(
+                    onClick = {
+                        if (!selected) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onSelectEngine(engine)
+                        }
+                    },
+                    shape = RudyCorners.omnibox,
+                    color = if (selected) palette.secondaryContainer else palette.surfaceContainerLow,
+                    border = if (selected) {
+                        BorderStroke(RudyDimensions.hairline, palette.accent.copy(alpha = 0.55f))
+                    } else null,
+                    modifier = Modifier.heightIn(min = RudyDimensions.touchTarget)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        if (selected) {
+                            Box(
+                                modifier = Modifier
+                                    .size(6.dp)
+                                    .clip(CircleShape)
+                                    .background(palette.accent)
+                            )
+                        }
+                        Text(
+                            text = engine.label,
+                            style = if (selected) RudyEmphasizedTypography.labelMedium else RudyTypography.labelMedium,
+                            color = if (selected) palette.onSecondaryContainer else palette.muted,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
         }
     }
 }
@@ -850,36 +1019,32 @@ private fun HomeActionPillsRow(
     val palette = RudyTheme.palette
 
     Surface(
-        shape = RoundedCornerShape(24.dp),
-        color = if (hasWallpaper) Color.Black.copy(alpha = 0.45f) else palette.surfaceElevated,
-        border = BorderStroke(
-            1.dp,
-            if (hasWallpaper) Color.White.copy(alpha = 0.18f) else palette.outlineSubtle
-        ),
+        shape = RudyCorners.hero,
+        color = if (hasWallpaper) palette.scrim else palette.surfaceContainerLow,
         shadowElevation = 0.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .then(if (wide) Modifier else Modifier.horizontalScroll(rememberScrollState()))
-                .padding(horizontal = 6.dp, vertical = 6.dp),
+                .padding(horizontal = 4.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceEvenly
         ) {
             ActionSegment(
-                icon = { RudyIcons.Plus(size = 14.dp, tint = palette.accent) },
+                icon = { RudyIcons.Plus(size = 16.dp, tint = palette.accent) },
                 label = stringResource(R.string.rui_new_tab),
                 onClick = actions::newTab,
                 hasWallpaper = hasWallpaper,
                 palette = palette,
-                modifier = if (wide) Modifier.weight(1f) else Modifier.widthIn(min = 100.dp)
+                stacked = !wide,
+                modifier = Modifier.weight(1f)
             )
 
             Box(
                 modifier = Modifier
                     .width(1.dp)
-                    .height(20.dp)
+                    .height(22.dp)
                     .background(
                         if (hasWallpaper) Color.White.copy(alpha = 0.15f)
                         else palette.outlineSubtle.copy(alpha = 0.5f)
@@ -887,18 +1052,19 @@ private fun HomeActionPillsRow(
             )
 
             ActionSegment(
-                icon = { RudyIcons.Lock(size = 14.dp, tint = palette.accent) },
+                icon = { RudyIcons.Lock(size = 15.dp, tint = palette.tertiary) },
                 label = stringResource(R.string.rui_home_private),
                 onClick = actions::newPrivateTab,
                 hasWallpaper = hasWallpaper,
                 palette = palette,
-                modifier = if (wide) Modifier.weight(1f) else Modifier.widthIn(min = 100.dp)
+                stacked = !wide,
+                modifier = Modifier.weight(1f)
             )
 
             Box(
                 modifier = Modifier
                     .width(1.dp)
-                    .height(20.dp)
+                    .height(22.dp)
                     .background(
                         if (hasWallpaper) Color.White.copy(alpha = 0.15f)
                         else palette.outlineSubtle.copy(alpha = 0.5f)
@@ -906,18 +1072,19 @@ private fun HomeActionPillsRow(
             )
 
             ActionSegment(
-                icon = { RudyIcons.Bookmark(size = 14.dp, tint = palette.accent) },
+                icon = { RudyIcons.Bookmark(size = 15.dp, tint = palette.accent) },
                 label = stringResource(R.string.rui_bookmarks),
                 onClick = actions::openBookmarks,
                 hasWallpaper = hasWallpaper,
                 palette = palette,
-                modifier = if (wide) Modifier.weight(1f) else Modifier.widthIn(min = 100.dp)
+                stacked = !wide,
+                modifier = Modifier.weight(1f)
             )
 
             Box(
                 modifier = Modifier
                     .width(1.dp)
-                    .height(20.dp)
+                    .height(22.dp)
                     .background(
                         if (hasWallpaper) Color.White.copy(alpha = 0.15f)
                         else palette.outlineSubtle.copy(alpha = 0.5f)
@@ -925,12 +1092,13 @@ private fun HomeActionPillsRow(
             )
 
             ActionSegment(
-                icon = { RudyIcons.History(size = 14.dp, tint = palette.accent) },
+                icon = { RudyIcons.History(size = 15.dp, tint = palette.accent) },
                 label = stringResource(R.string.rui_home_history),
                 onClick = actions::openHistory,
                 hasWallpaper = hasWallpaper,
                 palette = palette,
-                modifier = if (wide) Modifier.weight(1f) else Modifier.widthIn(min = 100.dp)
+                stacked = !wide,
+                modifier = Modifier.weight(1f)
             )
         }
     }
@@ -943,35 +1111,51 @@ private fun ActionSegment(
     onClick: () -> Unit,
     hasWallpaper: Boolean,
     palette: RudyPalette,
+    stacked: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val interactionSource = remember { MutableInteractionSource() }
-    Row(
-        modifier = modifier
-            .heightIn(min = RudyDimensions.touchTarget)
-            .rudyInteractiveFeedback(interactionSource, RudyCorners.control)
-            .clip(RudyCorners.control)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = onClick
-            )
-            .padding(horizontal = RudySpacing.xs, vertical = RudySpacing.sm),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        icon()
-        Spacer(Modifier.width(6.dp))
-        Text(
-            text = label,
-            style = RudyTypography.labelMedium.copy(
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 12.sp
-            ),
-            color = if (hasWallpaper) Color.White else palette.foreground,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+    val baseModifier = modifier
+        .heightIn(min = RudyDimensions.touchTarget)
+        .rudyInteractiveFeedback(interactionSource, RudyCorners.control)
+        .clip(RudyCorners.control)
+        .clickable(
+            interactionSource = interactionSource,
+            indication = null,
+            onClick = onClick
         )
+        .padding(horizontal = RudySpacing.xs, vertical = RudySpacing.sm)
+    if (stacked) {
+        Column(
+            modifier = baseModifier,
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)
+        ) {
+            icon()
+            Text(
+                text = label,
+                style = RudyEmphasizedTypography.labelSmall,
+                color = if (hasWallpaper) Color.White else palette.foreground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    } else {
+        Row(
+            modifier = baseModifier,
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            icon()
+            Spacer(Modifier.width(6.dp))
+            Text(
+                text = label,
+                style = RudyEmphasizedTypography.labelMedium,
+                color = if (hasWallpaper) Color.White else palette.foreground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
 
@@ -1496,10 +1680,9 @@ private fun AddEditQuickSiteDialog(
                 if (existingSite != null) {
                     Box(
                         modifier = Modifier
-                            .height(44.dp)
+                            .height(RudyDimensions.touchTarget)
                             .clip(RudyCorners.control)
-                            .background(palette.danger.copy(alpha = 0.12f))
-                            .border(RudyDimensions.hairline, palette.danger.copy(alpha = 0.35f), RudyCorners.control)
+                            .background(palette.dangerContainer)
                             .clickable { onDelete(existingSite.id) }
                             .padding(horizontal = 14.dp),
                         contentAlignment = Alignment.Center
@@ -1524,10 +1707,9 @@ private fun AddEditQuickSiteDialog(
                 Row(horizontalArrangement = Arrangement.spacedBy(RudySpacing.xs)) {
                     Box(
                         modifier = Modifier
-                            .height(44.dp)
+                            .height(RudyDimensions.touchTarget)
                             .clip(RudyCorners.control)
-                            .background(palette.surfaceElevated)
-                            .border(RudyDimensions.hairline, palette.outlineSubtle, RudyCorners.control)
+                            .background(palette.surfaceContainerHighest)
                             .clickable(onClick = onDismiss)
                             .padding(horizontal = 16.dp),
                         contentAlignment = Alignment.Center
@@ -1541,7 +1723,7 @@ private fun AddEditQuickSiteDialog(
 
                     Box(
                         modifier = Modifier
-                            .height(44.dp)
+                            .height(RudyDimensions.touchTarget)
                             .clip(RudyCorners.control)
                             .background(palette.accent)
                             .clickable {
@@ -1731,11 +1913,12 @@ private fun CustomizeHomeDialog(
         subtitle = "Tailor your start page & atmosphere",
         icon = { RudyIcons.Sliders(tint = palette.accent, size = 20.dp) },
         onDismiss = onDismiss,
+        swipeDismissEnabled = true,
         footer = {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(44.dp)
+                    .height(RudyDimensions.touchTarget)
                     .clip(RudyCorners.control)
                     .background(palette.accent)
                     .clickable(onClick = onDismiss),

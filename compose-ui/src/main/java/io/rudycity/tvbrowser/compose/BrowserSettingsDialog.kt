@@ -101,13 +101,6 @@ internal fun BrowserSettingsDialog(
                         )
                     }
                 }
-                SettingsDivider()
-                SettingsSwitchRow(
-                    title = "Desktop Mode",
-                    subtitle = "Request desktop website layout",
-                    checked = state.desktopMode,
-                    onCheckedChange = { handler.onToggleDesktopMode(it) }
-                )
             }
         }
 
@@ -177,54 +170,40 @@ internal fun BrowserSettingsDialog(
             }
         }
 
-        // Section 3: Extensions & Add-ons
-        SettingsSectionTitle("ADD-ONS & EXTENSIONS")
+        // Section 3: Privacy & About
+        SettingsSectionTitle("PRIVACY & ABOUT")
+        Surface(
+            color = palette.dangerContainer,
+            shape = RudyCorners.tile,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            SettingsNavRow(
+                title = "Clear Browsing Data",
+                subtitle = "History, cache, cookies and storage",
+                icon = { RudyIcons.Trash(size = 18.dp, tint = palette.onDangerContainer) },
+                titleColor = palette.onDangerContainer,
+                subtitleColor = palette.onDangerContainer.copy(alpha = 0.80f),
+                iconContainerColor = palette.danger.copy(alpha = 0.18f),
+                onClick = {
+                    onDismiss()
+                    handler.onClearBrowsingData()
+                }
+            )
+        }
         Surface(
             color = palette.surfaceContainerLow,
             shape = RudyCorners.tile,
             modifier = Modifier.fillMaxWidth()
         ) {
             SettingsNavRow(
-                title = "Manage Extensions",
-                subtitle = if (state.activeEngineName == "Firefox GeckoView")
-                    "Installed Firefox WebExtensions" else "${state.extensionCount} add-ons configured",
-                icon = { RudyIcons.Extension(size = 18.dp, tint = palette.accent) },
+                title = "About Rudy Browser",
+                subtitle = "Architecture, renderers & licenses",
+                icon = { RudyIcons.Info(size = 18.dp, tint = palette.accent) },
                 onClick = {
                     onDismiss()
-                    handler.onOpenExtensions()
+                    handler.onShowAbout()
                 }
             )
-        }
-
-        // Section 4: Privacy & About
-        SettingsSectionTitle("PRIVACY & ABOUT")
-        Surface(
-            color = palette.surfaceContainerLow,
-            shape = RudyCorners.tile,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                SettingsNavRow(
-                    title = "Clear Browsing Data",
-                    subtitle = "History, cache, cookies and storage",
-                    icon = { RudyIcons.Clear(size = 18.dp, tint = palette.danger) },
-                    titleColor = palette.danger,
-                    onClick = {
-                        onDismiss()
-                        handler.onClearBrowsingData()
-                    }
-                )
-                SettingsDivider()
-                SettingsNavRow(
-                    title = "About Rudy Browser",
-                    subtitle = "Architecture, renderers & licenses",
-                    icon = { RudyIcons.Info(size = 18.dp, tint = palette.accent) },
-                    onClick = {
-                        onDismiss()
-                        handler.onShowAbout()
-                    }
-                )
-            }
         }
 
         Spacer(modifier = Modifier.height(RudySpacing.md))
@@ -296,6 +275,8 @@ private fun SettingsNavRow(
     subtitle: String,
     icon: @Composable () -> Unit,
     titleColor: Color? = null,
+    subtitleColor: Color? = null,
+    iconContainerColor: Color? = null,
     onClick: () -> Unit
 ) {
     val palette = RudyTheme.palette
@@ -316,9 +297,9 @@ private fun SettingsNavRow(
         ) {
             Box(
                 modifier = Modifier
-                    .size(36.dp)
+                    .size(40.dp)
                     .clip(RudyCorners.control)
-                    .background(palette.background),
+                    .background(iconContainerColor ?: palette.secondaryContainer),
                 contentAlignment = Alignment.Center
             ) {
                 icon()
@@ -326,14 +307,13 @@ private fun SettingsNavRow(
             Column {
                 Text(
                     title,
-                    style = RudyTypography.titleSmall,
-                    color = titleColor ?: palette.foreground,
-                    fontWeight = FontWeight.SemiBold
+                    style = RudyEmphasizedTypography.titleSmall,
+                    color = titleColor ?: palette.foreground
                 )
                 Text(
                     subtitle,
                     style = RudyTypography.bodySmall,
-                    color = palette.muted,
+                    color = subtitleColor ?: palette.muted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -343,7 +323,7 @@ private fun SettingsNavRow(
         Text(
             "›",
             style = RudyTypography.titleMedium,
-            color = palette.muted.copy(alpha = 0.6f)
+            color = (titleColor ?: palette.muted).copy(alpha = 0.7f)
         )
     }
 }

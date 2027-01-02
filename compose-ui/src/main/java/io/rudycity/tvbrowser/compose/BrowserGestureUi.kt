@@ -31,9 +31,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -98,6 +101,33 @@ internal object RowSwipeRevealPolicy {
     }
 }
 
+/** Pure math for header-only downward bottom-sheet dismissal (unit-testable without Compose). */
+internal object SheetDismissPolicy {
+    const val DISMISS_THRESHOLD_DP = 88f
+    private const val VERTICAL_DOMINANCE = 1.5f
+
+    private fun isFinite(value: Float): Boolean = !value.isNaN() && !value.isInfinite()
+
+    fun shouldClaimDown(dx: Float, dy: Float, touchSlop: Float): Boolean =
+        touchSlop > 0f && isFinite(dx) && isFinite(dy) && dy >= touchSlop && dy >= abs(dx) * VERTICAL_DOMINANCE
+
+    fun dragOffset(dy: Float): Float =
+        if (!isFinite(dy) || dy <= 0f) 0f else dy
+
+    fun scrimFactor(dragOffsetPx: Float, fadeDistancePx: Float): Float {
+        if (!isFinite(dragOffsetPx) || !(fadeDistancePx > 0f) || dragOffsetPx <= 0f) return 1f
+        return (1f - (dragOffsetPx / fadeDistancePx)).coerceIn(0.25f, 1f)
+    }
+
+    fun shouldDismiss(dx: Float, dy: Float, dismissThresholdPx: Float): Boolean =
+        dy > 0f && BrowserGesturePolicy.matches(
+            BrowserGesturePolicy.Mode.DISMISS,
+            dx,
+            dy,
+            dismissThresholdPx
+        )
+}
+
 /**
  * Right-slide reveals an inline confirm action behind the row without shifting list layout.
  * Swiping never deletes directly; tapping the revealed action or row close control opens
@@ -122,8 +152,10 @@ internal fun GestureActionRow(
     var confirming by remember(itemKey) { mutableStateOf(false) }
     val offsetPx = remember(itemKey) { Animatable(0f) }
     val scope = rememberCoroutineScope()
+    val haptic = LocalHapticFeedback.current
+    val reducedMotion = LocalReducedMotion.current
     val currentRevealed by rememberUpdatedState(revealed)
-    val settleSpec = remember { RudyMotion.defaultSpatial<Float>() }
+    val settleSpec = remember(reducedMotion) { RudyMotion.defaultSpatialOrSnap<Float>(reducedMotion) }
 
     val requestConfirm: () -> Unit = { confirming = true }
     val closeReveal: () -> Unit = { revealed = false }
@@ -198,16 +230,15 @@ internal fun GestureActionRow(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .graphicsLayer { translationX = offsetPx.value }
                 .pointerInput(itemKey, maxRevealPx, openThresholdPx, closeThresholdPx) {
                     awaitEachGesture {
-                        val down = awaitFirstDown(requireUnconsumed = false)
+                        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                         if (down.type != PointerType.Touch) return@awaitEachGesture
                         val startRevealed = currentRevealed
                         val startOffset = if (startRevealed) maxRevealPx else 0f
                         var claimed = false
                         while (true) {
-                            val event = awaitPointerEvent()
+                            val event = awaitPointerEvent(pass = PointerEventPass.Initial)
                             if (event.changes.count { it.pressed } > 1) {
                                 if (claimed) {
                                     scope.launch { offsetPx.animateTo(startOffset, settleSpec) }
@@ -220,10 +251,7 @@ internal fun GestureActionRow(
                                 }
                                 return@awaitEachGesture
                             }
-                            if (change.isConsumed) {
-                                if (claimed) {
-                                    scope.launch { offsetPx.animateTo(startOffset, settleSpec) }
-                                }
+                            if (change.isConsumed && !claimed) {
                                 return@awaitEachGesture
                             }
                             val dx = change.position.x - down.position.x
@@ -239,6 +267,9 @@ internal fun GestureActionRow(
                                         closeThresholdPx = closeThresholdPx
                                     )
                                     if (revealed != nextRevealed) {
+                                        if (nextRevealed) {
+                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        }
                                         revealed = nextRevealed
                                     } else {
                                         scope.launch {
@@ -265,6 +296,7 @@ internal fun GestureActionRow(
                         }
                     }
                 }
+                .graphicsLayer { translationX = offsetPx.value }
         ) {
             content(requestConfirm)
             // When revealed, tapping the displaced card cancels the swipe instead of opening the item.

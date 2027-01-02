@@ -59,4 +59,26 @@ class RowSwipeRevealPolicyTest {
         assertTrue(RowSwipeRevealPolicy.shouldSettleOpen(true, Float.NaN, 0f, 64f, 28f))
         assertFalse(RowSwipeRevealPolicy.shouldSettleOpen(false, 80f, Float.POSITIVE_INFINITY, 64f, 28f))
     }
+
+    @Test
+    fun sheetDismissPolicyRequiresDownwardVerticalDragAndFadesScrim() {
+        assertTrue(SheetDismissPolicy.shouldClaimDown(dx = 4f, dy = 24f, touchSlop = 16f))
+        assertFalse(SheetDismissPolicy.shouldClaimDown(dx = 4f, dy = -24f, touchSlop = 16f))
+        assertFalse(SheetDismissPolicy.shouldClaimDown(dx = 24f, dy = 24f, touchSlop = 16f))
+        assertFalse(SheetDismissPolicy.shouldClaimDown(dx = 0f, dy = 10f, touchSlop = 16f))
+        assertFalse(SheetDismissPolicy.shouldClaimDown(dx = Float.NaN, dy = 40f, touchSlop = 16f))
+
+        assertEquals(0f, SheetDismissPolicy.dragOffset(-50f), 0.001f)
+        assertEquals(120f, SheetDismissPolicy.dragOffset(120f), 0.001f)
+        assertEquals(0f, SheetDismissPolicy.dragOffset(Float.POSITIVE_INFINITY), 0.001f)
+
+        assertEquals(1f, SheetDismissPolicy.scrimFactor(0f, 260f), 0.001f)
+        assertEquals(0.5f, SheetDismissPolicy.scrimFactor(130f, 260f), 0.001f)
+        assertEquals(0.25f, SheetDismissPolicy.scrimFactor(500f, 260f), 0.001f)
+
+        assertTrue(SheetDismissPolicy.shouldDismiss(dx = 6f, dy = 96f, dismissThresholdPx = 88f))
+        assertFalse(SheetDismissPolicy.shouldDismiss(dx = 6f, dy = 60f, dismissThresholdPx = 88f))
+        assertFalse(SheetDismissPolicy.shouldDismiss(dx = 80f, dy = 96f, dismissThresholdPx = 88f))
+        assertFalse(SheetDismissPolicy.shouldDismiss(dx = 0f, dy = -96f, dismissThresholdPx = 88f))
+    }
 }

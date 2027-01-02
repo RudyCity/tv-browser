@@ -1,7 +1,10 @@
 package io.rudycity.tvbrowser.compose
 
 import android.os.Build
+import android.provider.Settings
+import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.SpringSpec
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.border
@@ -263,6 +266,7 @@ private fun ColorScheme.toRudyPalette(isDark: Boolean): RudyPalette {
 }
 
 internal val LocalRudyPalette = staticCompositionLocalOf { DarkRudyPalette }
+internal val LocalReducedMotion = staticCompositionLocalOf { false }
 
 internal object RudyTheme {
     val palette: RudyPalette
@@ -329,6 +333,12 @@ internal object RudyMotion {
     fun <T> fastEffects(): SpringSpec<T> = spring(dampingRatio = 1.0f, stiffness = 3800f)
     fun <T> defaultEffects(): SpringSpec<T> = spring(dampingRatio = 1.0f, stiffness = 1600f)
     fun <T> slowEffects(): SpringSpec<T> = spring(dampingRatio = 1.0f, stiffness = 800f)
+
+    fun <T> defaultSpatialOrSnap(reducedMotion: Boolean): AnimationSpec<T> =
+        if (reducedMotion) snap() else defaultSpatial()
+
+    fun <T> defaultEffectsOrSnap(reducedMotion: Boolean): AnimationSpec<T> =
+        if (reducedMotion) snap() else defaultEffects()
 }
 
 internal val RudyMonoStyle = TextStyle(
@@ -452,11 +462,12 @@ internal fun Modifier.rudyInteractiveFeedback(
     restingBorderColor: Color = Color.Transparent
 ): Modifier = composed {
     val palette = RudyTheme.palette
+    val reducedMotion = LocalReducedMotion.current
     val focused by interactionSource.collectIsFocusedAsState()
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.96f else 1f,
-        animationSpec = RudyMotion.fastSpatial(),
+        targetValue = if (pressed && !reducedMotion) 0.96f else 1f,
+        animationSpec = if (reducedMotion) snap() else RudyMotion.fastSpatial(),
         label = "rudyPressScale"
     )
     val borderWidth = if (focused) RudyDimensions.focusStroke else RudyDimensions.hairline
@@ -497,8 +508,20 @@ internal fun RudyBrowserTheme(
     val palette = if (useDynamic) colorScheme.toRudyPalette(isDark)
     else if (isDark) DarkRudyPalette
     else LightRudyPalette
+    val reducedMotion = try {
+        Settings.Global.getFloat(
+            context.contentResolver,
+            Settings.Global.ANIMATOR_DURATION_SCALE,
+            1f
+        ) == 0f
+    } catch (_: Exception) {
+        false
+    }
 
-    CompositionLocalProvider(LocalRudyPalette provides palette) {
+    CompositionLocalProvider(
+        LocalRudyPalette provides palette,
+        LocalReducedMotion provides reducedMotion
+    ) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = RudyTypography,
