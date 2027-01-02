@@ -8,6 +8,34 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) dan pe
 ### Changed
 - Native Chromium build tooling: a read-only aggregate host preflight now reports physical-resource uncertainty under WSL; the unreviewed pinned third-party recipe stops before downloads or upstream execution. Existing Android WebView/Gecko APKs and version 0.8.25 remain unchanged.
 
+## [0.8.41] - 2027-01-02
+
+### Changed
+- Full Material 3 Expressive design system redesign across `compose-ui` (`RudyDesignSystem.kt`, `RudyBottomSheet.kt`, `BrowserCommonDialogs.kt`, `BrowserGestureUi.kt`, `BrowserTabManagerDialog.kt`, `BrowserBookmarkManagerDialog.kt`, `BrowserHistoryManagerDialog.kt`, `BrowserExtensionManagerDialog.kt`, `BrowserToolsManagerDialog.kt`, `BrowserSettingsDialog.kt`, `ComposeBrowserHome.kt`, `ComposeBrowserToolbar.kt`, `RudyDesignSystemTest.kt`):
+  - Added full `surfaceContainerLowest..Highest` tonal hierarchy, `primaryContainer`/`secondaryContainer`/`tertiaryContainer`/`dangerContainer` + `on*Container` and `onDanger` roles, semantic `scrim`, `RudyEmphasizedTypography`, M3E shape tokens (`micro 4dp`, `badge 8dp`, `control 12dp`, `tile 16dp`, `hero 20dp`, `sheet/modal 28dp`, `omnibox CircleShape`, `groupedItem()`), and `RudyMotion` spring tokens (`spatial` vs critically-damped `1.0f` `effects`).
+  - Enabled Android 12+ (`API 31+`) Dynamic Color by default with curated Rudy cool-slate fallback on older APIs, keeping semantic `positive`/`danger` stable.
+  - Replaced hardcoded private-mode purple hexes (`#A855F7`, `#261933`, `#F3E8FF`) in Tabs with Light/Dark-safe `tertiary`/`tertiaryContainer`/`onTertiaryContainer` roles and fixed Light Mode contrast on destructive dialogs (`onDanger` instead of `foreground`).
+  - Raised sub-48dp interactive touch targets to `48dp` across Tab segment/filter/duplicate/close, Bookmark & History row actions, Tools Zoom/Scroll steppers, Settings theme segments, and Menu quick icons.
+  - Upgraded `RudyBottomSheet` to `28dp` top corners, `surfaceContainerHigh`, semantic scrim, `imePadding()`, and centered `640dp` max width on tablets.
+  - Kept `compose-bom:2025.05.01` unchanged and preserved all `0.8.40` right-slide confirmation gestures and `engine-api` contracts.
+  - Predictive back (`app/src/main/java/io/rudycity/tvbrowser/MainActivity.java`): removed the legacy `onBackPressed()` override and registered `installBackCallback()` via `OnBackPressedDispatcher` unconditionally across all flavors (previously gated to `preview`), so legacy/gecko/chromium retain browser Back handling while Android 16+ predictive back is no longer intercepted.
+
+Android versionCode 53.
+
+## [0.8.40] - 2027-01-02
+
+### Changed
+- Consistent right-slide item removal across Home and legacy dialogs (`compose-ui/src/main/java/io/rudycity/tvbrowser/compose/ComposeBrowserHome.kt`, `app/src/main/java/io/rudycity/tvbrowser/BrowserDialogGestures.java`, `compose-ui/src/test/java/io/rudycity/tvbrowser/compose/HomeManagementTest.kt`, `app/src/test/java/io/rudycity/tvbrowser/BrowserDialogGesturesTest.java`): Home Recent Visits and Saved Bookmarks rows now render as individual `RudyCorners.tile` cards wrapped in `GestureActionRow`, sliding right to reveal the inline trash confirm button and explicit confirmation dialog before updating the active profile's `history` or `bookmarks` JSON array (preserving unrelated fields and handling escaped `\/` slashes). Legacy Java `BrowserDialogGestures` now requires a right swipe (`dx > 0`) for `Mode.REVEAL` rows and slides the active tab tile or `ListView` row right with damped overdrag before opening the confirmation dialog; `BrowserGesturePolicy` remains untouched. Speed Dial grid tiles keep edit-dialog deletion to avoid colliding in a 4-column grid. Reason: users expect the same right-slide delete confirmation gesture on every removable list item, not only Tabs.
+
+Android versionCode 52.
+
+## [0.8.39] - 2027-01-02
+
+### Changed
+- Right-slide item removal (`compose-ui/src/main/java/io/rudycity/tvbrowser/compose/BrowserGestureUi.kt`, `compose-ui/src/main/java/io/rudycity/tvbrowser/compose/BrowserTabManagerDialog.kt`, `compose-ui/src/test/java/io/rudycity/tvbrowser/compose/RowSwipeRevealPolicyTest.kt`): `GestureActionRow` now slides the row card right with spring physics and damped overdrag to reveal an inline danger confirm button (`RudyIcons.Trash` + action label) behind the left edge instead of inserting a red `TextButton` below the card. Applies to Tabs, Bookmarks, and History rows. Swiping left or tapping the displaced card closes the revealed state; tapping the revealed action (or the existing trailing close button) still opens the explicit confirmation dialog before closing or removing an item, with danger-colored confirm button text and `>=48dp` targets. Added `RowSwipeRevealPolicy` unit tests for direction locking, rubber-band drag clamping, and invalid coordinates. Reason: inserting a text action below a swiped card shifted the list layout and did not visually follow the swipe gesture.
+
+Android versionCode 51.
+
 ## [0.8.38] - 2027-01-01
 
 ### Changed

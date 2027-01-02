@@ -76,12 +76,8 @@ internal fun BrowserExtensionManagerDialog(
         // Active Host Banner
         if (currentHost.isNotBlank()) {
             Surface(
-                color = palette.surfaceElevated,
+                color = palette.surfaceContainerLow,
                 shape = RudyCorners.tile,
-                border = androidx.compose.foundation.BorderStroke(
-                    RudyDimensions.hairline,
-                    palette.outlineSubtle.copy(alpha = 0.6f)
-                ),
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RudyCorners.tile)
@@ -130,12 +126,8 @@ internal fun BrowserExtensionManagerDialog(
             horizontalArrangement = Arrangement.spacedBy(RudySpacing.sm)
         ) {
             Surface(
-                color = palette.surfaceElevated,
+                color = palette.surfaceContainerLow,
                 shape = RudyCorners.tile,
-                border = androidx.compose.foundation.BorderStroke(
-                    RudyDimensions.hairline,
-                    palette.outlineSubtle.copy(alpha = 0.6f)
-                ),
                 modifier = Modifier
                     .weight(1f)
                     .clip(RudyCorners.tile)
@@ -166,12 +158,8 @@ internal fun BrowserExtensionManagerDialog(
             }
 
             Surface(
-                color = palette.surfaceElevated,
+                color = palette.surfaceContainerLow,
                 shape = RudyCorners.tile,
-                border = androidx.compose.foundation.BorderStroke(
-                    RudyDimensions.hairline,
-                    palette.outlineSubtle.copy(alpha = 0.6f)
-                ),
                 modifier = Modifier
                     .weight(1f)
                     .clip(RudyCorners.tile)
@@ -235,15 +223,9 @@ private fun ExtensionItemCard(
     val palette = RudyTheme.palette
 
     Surface(
-        color = palette.surfaceElevated,
+        color = palette.surfaceContainerLow,
         shape = RudyCorners.tile,
-        modifier = Modifier
-            .fillMaxWidth()
-            .border(
-                RudyDimensions.hairline,
-                if (item.enabled) palette.accent.copy(alpha = 0.4f) else palette.outlineSubtle.copy(alpha = 0.5f),
-                RudyCorners.tile
-            )
+        modifier = Modifier.fillMaxWidth()
     ) {
         Column(
             modifier = Modifier
@@ -301,8 +283,8 @@ private fun ExtensionItemCard(
                             ) {
                                 Text(
                                     if (item.builtIn) "Built-in" else "WebExtension",
-                                    style = RudyTypography.bodySmall.copy(fontSize = androidx.compose.ui.unit.TextUnit.Unspecified),
-                                    color = if (item.builtIn) palette.muted else palette.accent
+                                    style = RudyEmphasizedTypography.labelSmall,
+                                    color = if (item.builtIn) palette.muted else palette.onPrimaryContainer
                                 )
                             }
                         }
@@ -404,7 +386,7 @@ private fun SegmentedChip(
             .clip(RudyCorners.badge)
             .background(bg)
             .clickable(onClick = onClick)
-            .padding(horizontal = RudySpacing.sm, vertical = 4.dp)
+            .padding(horizontal = RudySpacing.md, vertical = 12.dp)
     ) {
         Text(
             label,

@@ -1,7 +1,6 @@
 package io.rudycity.tvbrowser.compose
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -40,7 +38,7 @@ internal fun BrowserToolsManagerDialog(
     RudyBottomSheet(
         title = "Browser Tools",
         subtitle = if (state.currentHost.isNotBlank()) "Page controls for ${state.currentHost}" else "Page view, media & engine controls",
-        icon = { RudyIcons.Tools(tint = palette.accent, size = 20.dp) },
+        icon = { RudyIcons.Tools(tint = palette.onPrimaryContainer, size = 20.dp) },
         onDismiss = onDismiss,
         swipeDismissEnabled = true
     ) {
@@ -48,7 +46,7 @@ internal fun BrowserToolsManagerDialog(
             modifier = Modifier.fillMaxWidth(),
             title = "Profiles",
             subtitle = state.profileName,
-            icon = { RudyIcons.Tools(size = 20.dp, tint = palette.accent) },
+            icon = { RudyIcons.Tools(size = 20.dp, tint = palette.onSecondaryContainer) },
             onClick = {
                 onDismiss()
                 handler.onManageProfiles()
@@ -59,39 +57,32 @@ internal fun BrowserToolsManagerDialog(
             modifier = Modifier.fillMaxWidth(),
             title = "Local MCP",
             subtitle = "Review local sharing and connection",
-            icon = { RudyIcons.Tools(size = 20.dp, tint = palette.accent) },
+            icon = { RudyIcons.Tools(size = 20.dp, tint = palette.onSecondaryContainer) },
             onClick = {
                 onDismiss()
                 handler.onLocalMcp()
             }
         )
 
-        // Section 1: Page Control Center
         SectionTitle("PAGE & VIEWPORT")
 
-        // Stepper Bar: Zoom & Scroll
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(RudySpacing.sm)
         ) {
-            // Zoom Stepper
             Surface(
-                color = palette.surfaceElevated,
+                color = palette.surfaceContainerLow,
                 shape = RudyCorners.tile,
-                modifier = Modifier
-                    .weight(1f)
-                    .border(RudyDimensions.hairline, palette.outlineSubtle.copy(alpha = 0.6f), RudyCorners.tile)
+                modifier = Modifier.weight(1f)
             ) {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = RudySpacing.xs, vertical = RudySpacing.xs),
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(38.dp)
+                            .size(RudyDimensions.touchTarget)
                             .clip(RudyCorners.control)
                             .clickable { handler.onZoomOut() }
                             .semantics { contentDescription = "Zoom out" },
@@ -101,13 +92,12 @@ internal fun BrowserToolsManagerDialog(
                     }
                     Text(
                         "Zoom",
-                        style = RudyTypography.labelMedium,
-                        color = palette.foreground,
-                        fontWeight = FontWeight.SemiBold
+                        style = RudyEmphasizedTypography.labelMedium,
+                        color = palette.foreground
                     )
                     Box(
                         modifier = Modifier
-                            .size(38.dp)
+                            .size(RudyDimensions.touchTarget)
                             .clip(RudyCorners.control)
                             .clickable { handler.onZoomIn() }
                             .semantics { contentDescription = "Zoom in" },
@@ -118,24 +108,19 @@ internal fun BrowserToolsManagerDialog(
                 }
             }
 
-            // Scroll Stepper
             Surface(
-                color = palette.surfaceElevated,
+                color = palette.surfaceContainerLow,
                 shape = RudyCorners.tile,
-                modifier = Modifier
-                    .weight(1f)
-                    .border(RudyDimensions.hairline, palette.outlineSubtle.copy(alpha = 0.6f), RudyCorners.tile)
+                modifier = Modifier.weight(1f)
             ) {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = RudySpacing.xs, vertical = RudySpacing.xs),
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(38.dp)
+                            .size(RudyDimensions.touchTarget)
                             .clip(RudyCorners.control)
                             .clickable { handler.onScrollUp() }
                             .semantics { contentDescription = "Scroll page up" },
@@ -145,13 +130,12 @@ internal fun BrowserToolsManagerDialog(
                     }
                     Text(
                         "Scroll",
-                        style = RudyTypography.labelMedium,
-                        color = palette.foreground,
-                        fontWeight = FontWeight.SemiBold
+                        style = RudyEmphasizedTypography.labelMedium,
+                        color = palette.foreground
                     )
                     Box(
                         modifier = Modifier
-                            .size(38.dp)
+                            .size(RudyDimensions.touchTarget)
                             .clip(RudyCorners.control)
                             .clickable { handler.onScrollDown() }
                             .semantics { contentDescription = "Scroll page down" },
@@ -163,7 +147,6 @@ internal fun BrowserToolsManagerDialog(
             }
         }
 
-        // Action Tiles: Find in page & Save PDF
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(RudySpacing.sm)
@@ -172,7 +155,7 @@ internal fun BrowserToolsManagerDialog(
                 modifier = Modifier.weight(1f),
                 title = "Find in Page",
                 subtitle = "Search page text",
-                icon = { RudyIcons.Search(size = 18.dp, tint = palette.accent) },
+                icon = { RudyIcons.Search(size = 18.dp, tint = palette.onSecondaryContainer) },
                 onClick = {
                     onDismiss()
                     handler.onFindInPage()
@@ -183,7 +166,12 @@ internal fun BrowserToolsManagerDialog(
                 modifier = Modifier.weight(1f),
                 title = "Save as PDF",
                 subtitle = if (state.canSavePdf) "Export document" else (state.pdfUnavailableReason ?: "PDF unavailable"),
-                icon = { RudyIcons.Document(size = 18.dp, tint = if (state.canSavePdf) palette.accent else palette.muted) },
+                icon = {
+                    RudyIcons.Document(
+                        size = 18.dp,
+                        tint = if (state.canSavePdf) palette.onSecondaryContainer else palette.muted
+                    )
+                },
                 enabled = state.canSavePdf,
                 onClick = {
                     onDismiss()
@@ -192,21 +180,18 @@ internal fun BrowserToolsManagerDialog(
             )
         }
 
-        // Section 2: Media & Site Controls
         SectionTitle("MEDIA & PERMISSIONS")
 
         Surface(
-            color = palette.surfaceElevated,
+            color = palette.surfaceContainerLow,
             shape = RudyCorners.tile,
-            modifier = Modifier
-                .fillMaxWidth()
-                .border(RudyDimensions.hairline, palette.outlineSubtle.copy(alpha = 0.6f), RudyCorners.tile)
+            modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 SettingActionRow(
                     title = "HTML5 Video Controls",
                     subtitle = "Seek, play/pause, playback rate & mute",
-                    icon = { RudyIcons.Video(size = 18.dp, tint = palette.accent) },
+                    icon = { RudyIcons.Video(size = 18.dp, tint = palette.onSecondaryContainer) },
                     onClick = {
                         onDismiss()
                         handler.onVideoControls()
@@ -216,7 +201,7 @@ internal fun BrowserToolsManagerDialog(
                 SettingActionRow(
                     title = "Site Permissions",
                     subtitle = if (state.currentHost.isNotBlank()) "Origin: ${state.currentHost}" else "Manage active site permissions",
-                    icon = { RudyIcons.Lock(size = 18.dp, tint = palette.accent) },
+                    icon = { RudyIcons.Lock(size = 18.dp, tint = palette.onSecondaryContainer) },
                     enabled = state.hasSitePermissions || state.currentHost.isNotBlank(),
                     onClick = {
                         onDismiss()
@@ -226,18 +211,14 @@ internal fun BrowserToolsManagerDialog(
             }
         }
 
-        // Section 3: Engine & Preferences
         SectionTitle("ENGINE & PREFERENCES")
 
         Surface(
-            color = palette.surfaceElevated,
+            color = palette.surfaceContainerLow,
             shape = RudyCorners.tile,
-            modifier = Modifier
-                .fillMaxWidth()
-                .border(RudyDimensions.hairline, palette.outlineSubtle.copy(alpha = 0.6f), RudyCorners.tile)
+            modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
-                // Engine Selector Row
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -245,12 +226,15 @@ internal fun BrowserToolsManagerDialog(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Column(modifier = Modifier.weight(1f).padding(end = RudySpacing.sm)) {
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = RudySpacing.sm)
+                    ) {
                         Text(
                             "Rendering Engine",
-                            style = RudyTypography.titleSmall,
-                            color = palette.foreground,
-                            fontWeight = FontWeight.SemiBold
+                            style = RudyEmphasizedTypography.titleSmall,
+                            color = palette.foreground
                         )
                         Text(
                             state.engineName,
@@ -263,24 +247,22 @@ internal fun BrowserToolsManagerDialog(
                     Box(
                         modifier = Modifier
                             .clip(RudyCorners.control)
-                            .background(palette.accent.copy(alpha = 0.15f), RudyCorners.control)
-                            .border(RudyDimensions.hairline, palette.accent.copy(alpha = 0.4f), RudyCorners.control)
+                            .background(palette.primaryContainer, RudyCorners.control)
                             .clickable {
                                 onDismiss()
                                 handler.onChangeEngine()
                             }
-                            .padding(horizontal = RudySpacing.md, vertical = 6.dp)
+                            .padding(horizontal = RudySpacing.md, vertical = 12.dp)
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(RudySpacing.xs)
                         ) {
-                            RudyIcons.Reload(size = 14.dp, tint = palette.accent)
+                            RudyIcons.Reload(size = 15.dp, tint = palette.onPrimaryContainer)
                             Text(
                                 "Switch",
-                                style = RudyTypography.labelMedium,
-                                color = palette.accent,
-                                fontWeight = FontWeight.SemiBold
+                                style = RudyEmphasizedTypography.labelMedium,
+                                color = palette.onPrimaryContainer
                             )
                         }
                     }
@@ -288,7 +270,6 @@ internal fun BrowserToolsManagerDialog(
 
                 HairlineDivider()
 
-                // Desktop Mode Toggle
                 SettingToggleRow(
                     title = "Desktop Site Mode",
                     subtitle = "Request full desktop web version",
@@ -298,7 +279,6 @@ internal fun BrowserToolsManagerDialog(
 
                 HairlineDivider()
 
-                // Dark Theme Toggle
                 SettingToggleRow(
                     title = "Dark Browser Chrome",
                     subtitle = "Cool-slate high-contrast palette",
@@ -318,11 +298,10 @@ internal fun BrowserToolsManagerDialog(
 
                 HairlineDivider()
 
-                // Memory & Tabs Row
                 SettingActionRow(
                     title = "Memory & Inactive Tabs",
                     subtitle = "Inspect RAM footprint and active tab instances",
-                    icon = { RudyIcons.Tabs(size = 18.dp, tint = palette.accent) },
+                    icon = { RudyIcons.Tabs(size = 18.dp, tint = palette.onSecondaryContainer) },
                     onClick = {
                         onDismiss()
                         handler.onShowMemoryAndTabs()
@@ -331,21 +310,20 @@ internal fun BrowserToolsManagerDialog(
             }
         }
 
-        // Section 4: Privacy & Data
         SectionTitle("PRIVACY & DATA")
 
         Surface(
-            color = palette.danger.copy(alpha = 0.08f),
+            color = palette.dangerContainer,
             shape = RudyCorners.tile,
-            modifier = Modifier
-                .fillMaxWidth()
-                .border(RudyDimensions.hairline, palette.danger.copy(alpha = 0.25f), RudyCorners.tile)
+            modifier = Modifier.fillMaxWidth()
         ) {
             SettingActionRow(
                 title = "Clear Browsing Data",
                 subtitle = "History, cache, cookies and offline storage",
-                icon = { RudyIcons.Clear(size = 18.dp, tint = palette.danger) },
-                titleColor = palette.danger,
+                icon = { RudyIcons.Trash(size = 18.dp, tint = palette.onDangerContainer) },
+                titleColor = palette.onDangerContainer,
+                subtitleColor = palette.onDangerContainer.copy(alpha = 0.80f),
+                iconContainerColor = palette.danger.copy(alpha = 0.18f),
                 onClick = {
                     onDismiss()
                     handler.onClearBrowsingData()
@@ -362,9 +340,8 @@ private fun SectionTitle(title: String) {
     val palette = RudyTheme.palette
     Text(
         text = title,
-        style = RudyTypography.labelMedium,
-        color = palette.muted.copy(alpha = 0.85f),
-        fontWeight = FontWeight.Bold,
+        style = RudyEmphasizedTypography.labelMedium,
+        color = palette.muted,
         modifier = Modifier.padding(start = RudySpacing.xs, top = RudySpacing.xs)
     )
 }
@@ -377,7 +354,7 @@ private fun HairlineDivider() {
             .fillMaxWidth()
             .padding(horizontal = RudySpacing.md)
             .height(RudyDimensions.hairline)
-            .background(palette.outlineSubtle.copy(alpha = 0.35f))
+            .background(palette.outlineSubtle.copy(alpha = 0.45f))
     )
 }
 
@@ -393,25 +370,21 @@ private fun ControlTile(
     val palette = RudyTheme.palette
 
     Surface(
-        color = palette.surfaceElevated.copy(alpha = if (enabled) 1f else 0.4f),
+        color = palette.surfaceContainerLow.copy(alpha = if (enabled) 1f else 0.50f),
         shape = RudyCorners.tile,
         modifier = modifier
             .clip(RudyCorners.tile)
-            .border(
-                RudyDimensions.hairline,
-                palette.outlineSubtle.copy(alpha = if (enabled) 0.6f else 0.25f),
-                RudyCorners.tile
-            )
             .clickable(enabled = enabled, onClick = onClick)
-            .padding(RudySpacing.md)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(RudySpacing.xs)) {
+        Column(
+            modifier = Modifier.padding(RudySpacing.md),
+            verticalArrangement = Arrangement.spacedBy(RudySpacing.xs)
+        ) {
             Box(
                 modifier = Modifier
-                    .size(34.dp)
+                    .size(38.dp)
                     .clip(RudyCorners.control)
-                    .background(palette.background)
-                    .border(RudyDimensions.hairline, palette.outlineSubtle.copy(alpha = 0.4f), RudyCorners.control),
+                    .background(if (enabled) palette.secondaryContainer else palette.surfaceContainerHighest),
                 contentAlignment = Alignment.Center
             ) {
                 icon()
@@ -419,9 +392,8 @@ private fun ControlTile(
             Spacer(modifier = Modifier.height(2.dp))
             Text(
                 title,
-                style = RudyTypography.titleSmall,
-                color = if (enabled) palette.foreground else palette.muted,
-                fontWeight = FontWeight.SemiBold
+                style = RudyEmphasizedTypography.titleSmall,
+                color = if (enabled) palette.foreground else palette.muted
             )
             Text(
                 subtitle,
@@ -440,6 +412,8 @@ private fun SettingActionRow(
     subtitle: String,
     icon: @Composable () -> Unit,
     titleColor: Color? = null,
+    subtitleColor: Color? = null,
+    iconContainerColor: Color? = null,
     enabled: Boolean = true,
     onClick: () -> Unit
 ) {
@@ -455,16 +429,17 @@ private fun SettingActionRow(
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Row(
-            modifier = Modifier.weight(1f).padding(end = RudySpacing.sm),
+            modifier = Modifier
+                .weight(1f)
+                .padding(end = RudySpacing.sm),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(RudySpacing.md)
         ) {
             Box(
                 modifier = Modifier
-                    .size(36.dp)
+                    .size(40.dp)
                     .clip(RudyCorners.control)
-                    .background(palette.background)
-                    .border(RudyDimensions.hairline, palette.outlineSubtle.copy(alpha = 0.4f), RudyCorners.control),
+                    .background(iconContainerColor ?: palette.secondaryContainer),
                 contentAlignment = Alignment.Center
             ) {
                 icon()
@@ -472,14 +447,13 @@ private fun SettingActionRow(
             Column {
                 Text(
                     title,
-                    style = RudyTypography.titleSmall,
-                    color = if (enabled) (titleColor ?: palette.foreground) else palette.muted,
-                    fontWeight = FontWeight.SemiBold
+                    style = RudyEmphasizedTypography.titleSmall,
+                    color = if (enabled) (titleColor ?: palette.foreground) else palette.muted
                 )
                 Text(
                     subtitle,
                     style = RudyTypography.bodySmall,
-                    color = palette.muted,
+                    color = subtitleColor ?: palette.muted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -489,7 +463,7 @@ private fun SettingActionRow(
         Text(
             "›",
             style = RudyTypography.titleMedium,
-            color = palette.muted.copy(alpha = 0.6f)
+            color = (titleColor ?: palette.muted).copy(alpha = 0.7f)
         )
     }
 }
@@ -510,12 +484,15 @@ private fun SettingToggleRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Column(modifier = Modifier.weight(1f).padding(end = RudySpacing.md)) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(end = RudySpacing.md)
+        ) {
             Text(
                 title,
-                style = RudyTypography.titleSmall,
-                color = palette.foreground,
-                fontWeight = FontWeight.SemiBold
+                style = RudyEmphasizedTypography.titleSmall,
+                color = palette.foreground
             )
             Text(
                 subtitle,
@@ -531,7 +508,7 @@ private fun SettingToggleRow(
                 checkedThumbColor = palette.onAccent,
                 checkedTrackColor = palette.accent,
                 uncheckedThumbColor = palette.muted,
-                uncheckedTrackColor = palette.surfaceElevated,
+                uncheckedTrackColor = palette.surfaceContainerHighest,
                 uncheckedBorderColor = palette.outline
             )
         )

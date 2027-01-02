@@ -144,6 +144,31 @@ class HomeManagementTest {
         assertEquals("Tech News", items[1].title)
         assertEquals("news.ycombinator.com", items[1].host)
     }
+
+    @Test
+    fun removeLinkJsonRemovesMatchingUrlAndHandlesEscapedSlashes() {
+        val raw = """[{"title":"One","url":"https:\/\/example.com\/a","extra":1},{"title":"Two","url":"https://kotlinlang.org/docs"}]"""
+        val afterFirst = HomeStorage.removeLinkJson(raw, "https://example.com/a")
+        assertEquals("""[{"title":"Two","url":"https://kotlinlang.org/docs"}]""", afterFirst)
+
+        val unchanged = HomeStorage.removeLinkJson(raw, "https://missing.example/")
+        assertEquals(raw, unchanged)
+
+        val emptied = HomeStorage.removeLinkJson(afterFirst, "https://kotlinlang.org/docs")
+        assertEquals("[]", emptied)
+    }
+
+    @Test
+    fun removeLinkUpdatesPreferencesWithoutTouchingOtherItems() {
+        mockPrefs.putString(
+            "history",
+            """[{"title":"Alpha","url":"https://alpha.example"},{"title":"Beta","url":"https://beta.example"}]"""
+        )
+        HomeStorage.removeLink(mockPrefs, "history", "https://alpha.example")
+        val remaining = HomeStorage.loadRecentHistory(mockPrefs, limit = 4)
+        assertEquals(1, remaining.size)
+        assertEquals("https://beta.example", remaining[0].url)
+    }
 }
 
 /**

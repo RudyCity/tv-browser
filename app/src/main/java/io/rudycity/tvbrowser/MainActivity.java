@@ -158,7 +158,7 @@ public final class MainActivity extends ComponentActivity {
         else if (savedInstanceState == null) restorePersistedTabs();
         restoringSession = false;
         persistTabs();
-        if ("preview".equals(BuildConfig.FLAVOR)) installPreviewBack();
+        installBackCallback();
     }
 
     @Override protected void onNewIntent(Intent intent) {
@@ -3238,7 +3238,7 @@ public final class MainActivity extends ComponentActivity {
         return false;
     }
 
-    private void installPreviewBack() {
+    private void installBackCallback() {
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override public void handleOnBackPressed() {
                 if (handleBrowserBack()) return;
@@ -3260,10 +3260,6 @@ public final class MainActivity extends ComponentActivity {
             else home();
         } else return false;
         return true;
-    }
-
-    @Override public void onBackPressed() {
-        if (!handleBrowserBack()) super.onBackPressed();
     }
 
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {

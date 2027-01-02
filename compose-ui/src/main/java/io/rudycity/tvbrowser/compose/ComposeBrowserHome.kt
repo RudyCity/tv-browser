@@ -264,6 +264,74 @@ internal object HomeStorage {
         return parseLinksJson(raw, limit)
     }
 
+    fun removeLink(prefs: SharedPreferences, key: String, urlToRemove: String) {
+        val raw = prefs.getString(key, "[]") ?: "[]"
+        val updated = removeLinkJson(raw, urlToRemove)
+        prefs.edit().putString(key, updated).apply()
+    }
+
+    fun removeLinkJson(raw: String, urlToRemove: String): String {
+        val trimmed = raw.trim()
+        if (!trimmed.startsWith("[") || !trimmed.endsWith("]")) return raw
+        val target = unescapeJsonString(urlToRemove)
+        val kept = mutableListOf<String>()
+        var i = 1
+        val end = trimmed.length - 1
+        while (i < end) {
+            while (i < end && (trimmed[i].isWhitespace() || trimmed[i] == ',')) i++
+            if (i >= end) break
+            if (trimmed[i] != '{') return raw
+            val start = i
+            var depth = 0
+            var inString = false
+            var escaped = false
+            while (i < end) {
+                val c = trimmed[i]
+                if (inString) {
+                    if (escaped) {
+                        escaped = false
+                    } else if (c == '\\') {
+                        escaped = true
+                    } else if (c == '"') {
+                        inString = false
+                    }
+                } else {
+                    when (c) {
+                        '"' -> inString = true
+                        '{' -> depth++
+                        '}' -> {
+                            depth--
+                            if (depth == 0) {
+                                i++
+                                break
+                            }
+                        }
+                    }
+                }
+                i++
+            }
+            if (depth != 0) return raw
+            val obj = trimmed.substring(start, i)
+            val objUrl = extractJsonStringField(obj, "url")
+            if (objUrl == null || unescapeJsonString(objUrl) != target) {
+                kept.add(obj)
+            }
+        }
+        return kept.joinToString(prefix = "[", separator = ",", postfix = "]")
+    }
+
+    private fun extractJsonStringField(obj: String, field: String): String? {
+        val pattern = Regex(""""$field"\s*:\s*"((?:\\.|[^"\\])*)"""")
+        return pattern.find(obj)?.groupValues?.get(1)
+    }
+
+    private fun unescapeJsonString(value: String): String {
+        return value
+            .replace("\\/", "/")
+            .replace("\\\"", "\"")
+            .replace("\\\\", "\\")
+    }
+
     fun parseLinksJson(raw: String, limit: Int): List<HomeLinkItem> {
         val result = mutableListOf<HomeLinkItem>()
         val pattern = Regex("""\{.*?"url"\s*:\s*"(.*?)".*?"title"\s*:\s*"(.*?)".*?\}|\{.*?"title"\s*:\s*"(.*?)".*?"url"\s*:\s*"(.*?)".*?\}""")
@@ -492,11 +560,17 @@ internal fun RudyHomeContent(
                 // Recent History Section
                 if (homePrefs.showRecentHistory && recentHistory.isNotEmpty()) {
                     HomeLinkSection(
+                        sectionKey = "history",
                         title = stringResource(R.string.rui_recent_visits),
                         viewAllText = "View history ›",
                         onViewAllClick = { actions.openHistory() },
                         items = recentHistory,
                         onOpen = { actions.openWebsite(it.url) },
+                        removeMessage = stringResource(R.string.rui_gesture_remove_history_message),
+                        onRemove = { item ->
+                            HomeStorage.removeLink(prefs, "history", item.url)
+                            recentHistory = HomeStorage.loadRecentHistory(prefs, 4)
+                        },
                         hasWallpaper = false,
                         icon = { RudyIcons.History(tint = palette.accent, size = 18.dp) }
                     )
@@ -506,11 +580,17 @@ internal fun RudyHomeContent(
                 // Saved Bookmarks Section
                 if (homePrefs.showBookmarks && bookmarks.isNotEmpty()) {
                     HomeLinkSection(
+                        sectionKey = "bookmarks",
                         title = stringResource(R.string.rui_saved_bookmarks),
                         viewAllText = "View bookmarks ›",
                         onViewAllClick = { actions.openBookmarks() },
                         items = bookmarks,
                         onOpen = { actions.openWebsite(it.url) },
+                        removeMessage = stringResource(R.string.rui_gesture_remove_bookmark_message),
+                        onRemove = { item ->
+                            HomeStorage.removeLink(prefs, "bookmarks", item.url)
+                            bookmarks = HomeStorage.loadBookmarks(prefs, 4)
+                        },
                         hasWallpaper = false,
                         icon = { RudyIcons.Star(tint = palette.accent, size = 18.dp) }
                     )
@@ -674,28 +754,24 @@ private fun HomeHeaderBar(
         // Sleek Customize Pill Button
         Surface(
             onClick = onCustomizeClick,
-            shape = RoundedCornerShape(20.dp),
-            color = if (hasWallpaper) Color.Black.copy(alpha = 0.42f) else palette.surfaceElevated,
-            border = BorderStroke(
-                1.dp,
-                if (hasWallpaper) Color.White.copy(alpha = 0.22f) else palette.outlineSubtle
-            ),
+            shape = RudyCorners.omnibox,
+            color = if (hasWallpaper) palette.scrim else palette.secondaryContainer,
             shadowElevation = 0.dp,
             modifier = Modifier.heightIn(min = RudyDimensions.touchTarget)
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 RudyIcons.Sliders(
-                    size = 14.dp,
-                    tint = if (hasWallpaper) Color.White else palette.foreground
+                    size = 15.dp,
+                    tint = if (hasWallpaper) Color.White else palette.onSecondaryContainer
                 )
                 Text(
                     text = stringResource(R.string.rui_customize),
-                    style = RudyTypography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                    color = palette.foreground,
+                    style = RudyEmphasizedTypography.labelMedium,
+                    color = if (hasWallpaper) Color.White else palette.onSecondaryContainer,
                     maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
             }
@@ -719,17 +795,13 @@ private fun AddressTriggerButton(
     Surface(
         onClick = onClick,
         interactionSource = interactionSource,
-        shape = RoundedCornerShape(26.dp),
-        color = if (hasWallpaper) Color.Black.copy(alpha = 0.52f) else palette.omnibox,
-        border = BorderStroke(
-            1.dp,
-            if (hasWallpaper) Color.White.copy(alpha = 0.24f) else palette.outline.copy(alpha = 0.5f)
-        ),
+        shape = RudyCorners.omnibox,
+        color = if (hasWallpaper) palette.scrim else palette.surfaceContainerHigh,
         shadowElevation = 0.dp,
         modifier = Modifier
             .fillMaxWidth()
-            .height(54.dp)
-            .rudyInteractiveFeedback(interactionSource, RoundedCornerShape(26.dp))
+            .height(56.dp)
+            .rudyInteractiveFeedback(interactionSource, RudyCorners.omnibox)
             .semantics { contentDescription = addressLabel }
     ) {
         Row(
@@ -1240,11 +1312,14 @@ private fun AddShortcutSpringboardTile(
  */
 @Composable
 private fun HomeLinkSection(
+    sectionKey: String,
     title: String,
     viewAllText: String,
     onViewAllClick: () -> Unit,
     items: List<HomeLinkItem>,
     onOpen: (HomeLinkItem) -> Unit,
+    removeMessage: String,
+    onRemove: (HomeLinkItem) -> Unit,
     hasWallpaper: Boolean,
     icon: @Composable () -> Unit
 ) {
@@ -1291,75 +1366,71 @@ private fun HomeLinkSection(
 
         Spacer(Modifier.height(RudySpacing.sm))
 
-        Surface(
-            shape = RudyCorners.tile,
-            color = if (hasWallpaper) Color.Black.copy(alpha = 0.45f) else palette.surfaceElevated,
-            border = BorderStroke(
-                1.dp,
-                if (hasWallpaper) Color.White.copy(alpha = 0.15f) else palette.outlineSubtle
-            ),
-            shadowElevation = 2.dp,
-            modifier = Modifier.fillMaxWidth()
+        val removeLabel = stringResource(R.string.rui_gesture_remove_item)
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(RudySpacing.sm)
         ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                validItems.forEachIndexed { index, item ->
-                    Row(
+            validItems.forEach { item ->
+                GestureActionRow(
+                    itemKey = "${sectionKey}_${item.url}",
+                    actionLabel = removeLabel,
+                    message = removeMessage,
+                    onConfirm = { onRemove(item) },
+                    cornerShape = RudyCorners.tile
+                ) { _ ->
+                    Surface(
+                        shape = RudyCorners.tile,
+                        color = if (hasWallpaper) palette.scrim else palette.surfaceContainerLow,
+                        shadowElevation = 0.dp,
                         modifier = Modifier
                             .fillMaxWidth()
+                            .clip(RudyCorners.tile)
                             .clickable { onOpen(item) }
-                            .padding(horizontal = RudySpacing.md, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(RudySpacing.sm)
                     ) {
-                        Box(
+                        Row(
                             modifier = Modifier
-                                .size(34.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(
-                                    if (hasWallpaper) Color.White.copy(alpha = 0.12f)
-                                    else palette.background
-                                )
-                                .border(
-                                    1.dp,
-                                    if (hasWallpaper) Color.White.copy(alpha = 0.18f)
-                                    else palette.outlineSubtle,
-                                    RoundedCornerShape(10.dp)
-                                ),
-                            contentAlignment = Alignment.Center
+                                .fillMaxWidth()
+                                .padding(horizontal = RudySpacing.md, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(RudySpacing.sm)
                         ) {
-                            icon()
-                        }
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(RudyCorners.control)
+                                    .background(
+                                        if (hasWallpaper) Color.White.copy(alpha = 0.14f)
+                                        else palette.surfaceContainerHighest
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                icon()
+                            }
 
-                        Column(modifier = Modifier.weight(1f)) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = item.title,
+                                    style = RudyTypography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                    color = if (hasWallpaper) Color.White else palette.foreground,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = item.host,
+                                    style = RudyMonoStyle.copy(fontSize = 11.sp),
+                                    color = if (hasWallpaper) Color.White.copy(alpha = 0.65f) else palette.muted,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+
                             Text(
-                                text = item.title,
-                                style = RudyTypography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                                color = if (hasWallpaper) Color.White else palette.foreground,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = item.host,
-                                style = RudyMonoStyle.copy(fontSize = 11.sp),
-                                color = if (hasWallpaper) Color.White.copy(alpha = 0.65f) else palette.muted,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                text = "›",
+                                style = RudyTypography.titleSmall,
+                                color = if (hasWallpaper) Color.White.copy(alpha = 0.4f) else palette.muted.copy(alpha = 0.5f)
                             )
                         }
-
-                        Text(
-                            text = "›",
-                            style = RudyTypography.titleSmall,
-                            color = if (hasWallpaper) Color.White.copy(alpha = 0.4f) else palette.muted.copy(alpha = 0.5f)
-                        )
-                    }
-
-                    if (index < validItems.lastIndex) {
-                        HorizontalDivider(
-                            modifier = Modifier.padding(start = 56.dp),
-                            thickness = RudyDimensions.hairline,
-                            color = if (hasWallpaper) Color.White.copy(alpha = 0.1f) else palette.outlineSubtle.copy(alpha = 0.5f)
-                        )
                     }
                 }
             }

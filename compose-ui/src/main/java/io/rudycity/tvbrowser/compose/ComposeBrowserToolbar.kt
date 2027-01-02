@@ -154,7 +154,7 @@ class ComposeBrowserToolbar(
         setContent {
             RudyBrowserTheme(darkMode) {
                 Surface(
-                    color = RudyTheme.palette.toolbar,
+                    color = RudyTheme.palette.surfaceContainerLow,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
@@ -816,11 +816,9 @@ private fun BrowserMenuBottomSheet(
     ) {
         // Quick 4-Action Pill Bar
         Surface(
-            color = palette.surfaceElevated,
+            color = palette.surfaceContainerLow,
             shape = RudyCorners.tile,
-            modifier = Modifier
-                .fillMaxWidth()
-                .border(RudyDimensions.hairline, palette.outlineSubtle.copy(alpha = 0.6f), RudyCorners.tile)
+            modifier = Modifier.fillMaxWidth()
         ) {
             Row(
                 modifier = Modifier
@@ -887,11 +885,9 @@ private fun BrowserMenuBottomSheet(
         )
 
         Surface(
-            color = palette.surfaceElevated,
+            color = palette.surfaceContainerLow,
             shape = RudyCorners.tile,
-            modifier = Modifier
-                .fillMaxWidth()
-                .border(RudyDimensions.hairline, palette.outlineSubtle.copy(alpha = 0.6f), RudyCorners.tile)
+            modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 MenuRowItem(
@@ -936,11 +932,9 @@ private fun BrowserMenuBottomSheet(
         )
 
         Surface(
-            color = palette.surfaceElevated,
+            color = palette.surfaceContainerLow,
             shape = RudyCorners.tile,
-            modifier = Modifier
-                .fillMaxWidth()
-                .border(RudyDimensions.hairline, palette.outlineSubtle.copy(alpha = 0.6f), RudyCorners.tile)
+            modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 MenuRowItem(
@@ -975,11 +969,9 @@ private fun BrowserMenuBottomSheet(
         )
 
         Surface(
-            color = palette.surfaceElevated,
+            color = palette.surfaceContainerLow,
             shape = RudyCorners.tile,
-            modifier = Modifier
-                .fillMaxWidth()
-                .border(RudyDimensions.hairline, palette.outlineSubtle.copy(alpha = 0.6f), RudyCorners.tile)
+            modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 MenuRowItem(
@@ -1030,9 +1022,9 @@ private fun QuickIconAction(
     ) {
         Box(
             modifier = Modifier
-                .size(42.dp)
+                .size(48.dp)
                 .clip(RudyCorners.control)
-                .background(palette.background),
+                .background(palette.surfaceContainerHighest),
             contentAlignment = Alignment.Center
         ) {
             icon()
@@ -1073,9 +1065,9 @@ private fun MenuRowItem(
         ) {
             Box(
                 modifier = Modifier
-                    .size(36.dp)
+                    .size(40.dp)
                     .clip(RudyCorners.control)
-                    .background(palette.background),
+                    .background(palette.secondaryContainer),
                 contentAlignment = Alignment.Center
             ) {
                 icon()
@@ -1145,7 +1137,7 @@ private fun TabletTabChip(tab: BrowserChrome.TabItem, onClick: () -> Unit, onClo
             .width(196.dp)
             .height(48.dp)
             .clip(RudyCorners.control)
-            .background(if (tab.active) palette.omniboxFocused else palette.toolbar)
+            .background(if (tab.active) palette.primaryContainer else palette.surfaceContainerLow)
             .border(RudyDimensions.hairline, border, RudyCorners.control),
         verticalAlignment = Alignment.CenterVertically
     ) {

@@ -77,4 +77,37 @@ class RudyDesignSystemTest {
         assertTrue(contrast(RudyLightColors.outline, RudyLightColors.toolbar) >= 3.0)
         assertTrue(contrast(RudyLightColors.outline, RudyLightColors.omnibox) >= 3.0)
     }
+
+    @Test fun m3ExpressiveContainerRolesAndOnDangerMeetContrast() {
+        assertTrue(contrast(RudyColors.foreground, RudyColors.surfaceContainerLowest) >= 4.5)
+        assertTrue(contrast(RudyColors.foreground, RudyColors.surfaceContainerLow) >= 4.5)
+        assertTrue(contrast(RudyColors.foreground, RudyColors.surfaceContainerHigh) >= 4.5)
+        assertTrue(contrast(RudyColors.muted, RudyColors.surfaceContainerHighest) >= 4.5)
+        assertTrue(contrast(RudyColors.onPrimaryContainer, RudyColors.primaryContainer) >= 4.5)
+        assertTrue(contrast(RudyColors.onSecondaryContainer, RudyColors.secondaryContainer) >= 4.5)
+        assertTrue(contrast(RudyColors.onTertiaryContainer, RudyColors.tertiaryContainer) >= 4.5)
+        assertTrue(contrast(RudyColors.onTertiary, RudyColors.tertiary) >= 4.5)
+        assertTrue(contrast(RudyColors.onDanger, RudyColors.danger) >= 4.5)
+        assertTrue(contrast(RudyColors.onDangerContainer, RudyColors.dangerContainer) >= 4.5)
+
+        assertTrue(contrast(RudyLightColors.foreground, RudyLightColors.surfaceContainerLowest) >= 4.5)
+        assertTrue(contrast(RudyLightColors.foreground, RudyLightColors.surfaceContainerHigh) >= 4.5)
+        assertTrue(contrast(RudyLightColors.muted, RudyLightColors.surfaceContainerHighest) >= 4.5)
+        assertTrue(contrast(RudyLightColors.onPrimaryContainer, RudyLightColors.primaryContainer) >= 4.5)
+        assertTrue(contrast(RudyLightColors.onSecondaryContainer, RudyLightColors.secondaryContainer) >= 4.5)
+        assertTrue(contrast(RudyLightColors.onTertiaryContainer, RudyLightColors.tertiaryContainer) >= 4.5)
+        assertTrue(contrast(RudyLightColors.onTertiary, RudyLightColors.tertiary) >= 4.5)
+        assertTrue(contrast(RudyLightColors.onDanger, RudyLightColors.danger) >= 4.5)
+        assertTrue(contrast(RudyLightColors.onDangerContainer, RudyLightColors.dangerContainer) >= 4.5)
+    }
+
+    @Test fun motionAndShapeTokensMatchM3ExpressiveDefaults() {
+        assertTrue(RudyMotion.fastEffects<Float>().dampingRatio >= 1.0f)
+        assertTrue(RudyMotion.defaultEffects<Float>().dampingRatio >= 1.0f)
+        assertTrue(RudyMotion.slowEffects<Float>().dampingRatio >= 1.0f)
+        assertTrue(RudyMotion.fastSpatial<Float>().dampingRatio < 1.0f)
+        assertTrue(RudyDimensions.sheetMaxWidth.value >= 600f)
+        assertTrue(RudyCorners.groupedItem(0, 3) != RudyCorners.groupedItem(1, 3))
+        assertTrue(RudyCorners.groupedItem(1, 3) != RudyCorners.groupedItem(2, 3))
+    }
 }

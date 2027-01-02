@@ -46,11 +46,9 @@ internal fun BrowserSettingsDialog(
         // Section 1: Appearance & Theme
         SettingsSectionTitle("APPEARANCE & THEME")
         Surface(
-            color = palette.surfaceElevated,
+            color = palette.surfaceContainerLow,
             shape = RudyCorners.tile,
-            modifier = Modifier
-                .fillMaxWidth()
-                .border(RudyDimensions.hairline, palette.outlineSubtle.copy(alpha = 0.6f), RudyCorners.tile)
+            modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 // Segmented Theme Mode Selector (System, Dark, Light)
@@ -116,11 +114,9 @@ internal fun BrowserSettingsDialog(
         // Section 2: Engine & Performance
         SettingsSectionTitle("BROWSER ENGINE & RUNTIME")
         Surface(
-            color = palette.surfaceElevated,
+            color = palette.surfaceContainerLow,
             shape = RudyCorners.tile,
-            modifier = Modifier
-                .fillMaxWidth()
-                .border(RudyDimensions.hairline, palette.outlineSubtle.copy(alpha = 0.6f), RudyCorners.tile)
+            modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 Row(
@@ -148,24 +144,22 @@ internal fun BrowserSettingsDialog(
                     Box(
                         modifier = Modifier
                             .clip(RudyCorners.control)
-                            .background(palette.accent.copy(alpha = 0.15f), RudyCorners.control)
-                            .border(RudyDimensions.hairline, palette.accent.copy(alpha = 0.4f), RudyCorners.control)
+                            .background(palette.primaryContainer, RudyCorners.control)
                             .clickable {
                                 onDismiss()
                                 handler.onChangeEngine()
                             }
-                            .padding(horizontal = RudySpacing.md, vertical = 6.dp)
+                            .padding(horizontal = RudySpacing.md, vertical = 12.dp)
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(RudySpacing.xs)
                         ) {
-                            RudyIcons.Reload(size = 14.dp, tint = palette.accent)
+                            RudyIcons.Reload(size = 15.dp, tint = palette.onPrimaryContainer)
                             Text(
                                 "Change",
-                                style = RudyTypography.labelMedium,
-                                color = palette.accent,
-                                fontWeight = FontWeight.SemiBold
+                                style = RudyEmphasizedTypography.labelMedium,
+                                color = palette.onPrimaryContainer
                             )
                         }
                     }
@@ -186,11 +180,9 @@ internal fun BrowserSettingsDialog(
         // Section 3: Extensions & Add-ons
         SettingsSectionTitle("ADD-ONS & EXTENSIONS")
         Surface(
-            color = palette.surfaceElevated,
+            color = palette.surfaceContainerLow,
             shape = RudyCorners.tile,
-            modifier = Modifier
-                .fillMaxWidth()
-                .border(RudyDimensions.hairline, palette.outlineSubtle.copy(alpha = 0.6f), RudyCorners.tile)
+            modifier = Modifier.fillMaxWidth()
         ) {
             SettingsNavRow(
                 title = "Manage Extensions",
@@ -207,11 +199,9 @@ internal fun BrowserSettingsDialog(
         // Section 4: Privacy & About
         SettingsSectionTitle("PRIVACY & ABOUT")
         Surface(
-            color = palette.surfaceElevated,
+            color = palette.surfaceContainerLow,
             shape = RudyCorners.tile,
-            modifier = Modifier
-                .fillMaxWidth()
-                .border(RudyDimensions.hairline, palette.outlineSubtle.copy(alpha = 0.6f), RudyCorners.tile)
+            modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 SettingsNavRow(
@@ -375,7 +365,7 @@ private fun ThemeSegmentButton(
         color = bg,
         shape = RudyCorners.control,
         modifier = modifier
-            .height(38.dp)
+            .height(RudyDimensions.touchTarget)
             .clickable(onClick = onClick)
     ) {
         Row(

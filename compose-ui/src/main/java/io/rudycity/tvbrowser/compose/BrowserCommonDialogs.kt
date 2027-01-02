@@ -112,12 +112,8 @@ internal fun BrowserActionsDialog(
             ) {
                 sheet.options.forEachIndexed { index, option ->
                     Surface(
-                        color = palette.surfaceElevated,
+                        color = palette.surfaceContainerLow,
                         shape = RudyCorners.tile,
-                        border = androidx.compose.foundation.BorderStroke(
-                            RudyDimensions.hairline,
-                            palette.outlineSubtle
-                        ),
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RudyCorners.tile)
@@ -137,7 +133,7 @@ internal fun BrowserActionsDialog(
                 }
             }
         },
-        containerColor = palette.toolbar,
+        containerColor = palette.surfaceContainerHigh,
         shape = RudyCorners.modal
     )
 }
@@ -216,7 +212,7 @@ internal fun BrowserRichActionsDialog(
                 }
             }
         },
-        containerColor = palette.toolbar,
+        containerColor = palette.surfaceContainerHigh,
         shape = RudyCorners.modal
     )
 }
@@ -237,7 +233,7 @@ internal fun BrowserConfirmationDialog(
                 shape = RudyCorners.control,
                 colors = ButtonDefaults.filledTonalButtonColors(
                     containerColor = palette.danger,
-                    contentColor = palette.foreground
+                    contentColor = palette.onDanger
                 ),
                 modifier = Modifier.heightIn(min = RudyDimensions.touchTarget)
             ) {
@@ -259,7 +255,7 @@ internal fun BrowserConfirmationDialog(
         text = {
             Text(request.message, style = RudyTypography.bodyMedium, color = palette.muted)
         },
-        containerColor = palette.toolbar,
+        containerColor = palette.surfaceContainerHigh,
         shape = RudyCorners.modal
     )
 }
@@ -280,7 +276,7 @@ internal fun BrowserSecurityConfirmationDialog(
                 shape = RudyCorners.control,
                 colors = ButtonDefaults.filledTonalButtonColors(
                     containerColor = if (request.destructive) palette.danger else palette.accent,
-                    contentColor = if (request.destructive) palette.foreground else palette.onAccent
+                    contentColor = if (request.destructive) palette.onDanger else palette.onAccent
                 ),
                 modifier = Modifier.heightIn(min = RudyDimensions.touchTarget)
             ) {
@@ -336,24 +332,20 @@ internal fun BrowserSecurityConfirmationDialog(
 
                 if (request.warning.isNotBlank()) {
                     Surface(
-                        color = palette.danger.copy(alpha = 0.12f),
+                        color = palette.dangerContainer,
                         shape = RudyCorners.control,
-                        border = androidx.compose.foundation.BorderStroke(
-                            RudyDimensions.hairline,
-                            palette.danger.copy(alpha = 0.4f)
-                        ),
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RudyCorners.control)
                     ) {
                         Box(modifier = Modifier.padding(RudySpacing.md)) {
-                            Text(request.warning, style = RudyTypography.bodySmall, color = palette.danger)
+                            Text(request.warning, style = RudyTypography.bodySmall, color = palette.onDangerContainer)
                         }
                     }
                 }
             }
         },
-        containerColor = palette.toolbar,
+        containerColor = palette.surfaceContainerHigh,
         shape = RudyCorners.modal
     )
 }
@@ -435,7 +427,7 @@ internal fun BrowserAboutDialog(
                 }
             }
         },
-        containerColor = palette.toolbar,
+        containerColor = palette.surfaceContainerHigh,
         shape = RudyCorners.modal
     )
 }

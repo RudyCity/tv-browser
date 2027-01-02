@@ -280,12 +280,8 @@ private fun BookmarkRowCard(
     val palette = RudyTheme.palette
 
     Surface(
-        color = palette.surfaceElevated,
+        color = palette.surfaceContainerLow,
         shape = RudyCorners.tile,
-        border = androidx.compose.foundation.BorderStroke(
-            RudyDimensions.hairline,
-            palette.outlineSubtle.copy(alpha = 0.6f)
-        ),
         modifier = Modifier
             .fillMaxWidth()
             .clip(RudyCorners.tile)
@@ -294,31 +290,32 @@ private fun BookmarkRowCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = RudySpacing.md, vertical = RudySpacing.md),
+                .padding(start = RudySpacing.md, end = RudySpacing.xs, top = RudySpacing.xs, bottom = RudySpacing.xs),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Row(
-                modifier = Modifier.weight(1f).padding(end = RudySpacing.sm),
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = RudySpacing.xs, top = RudySpacing.xs, bottom = RudySpacing.xs),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(RudySpacing.sm)
             ) {
                 Box(
                     modifier = Modifier
-                        .size(34.dp)
+                        .size(38.dp)
                         .clip(RudyCorners.control)
-                        .background(palette.background),
+                        .background(palette.secondaryContainer),
                     contentAlignment = Alignment.Center
                 ) {
-                    RudyIcons.Star(filled = true, size = 15.dp, tint = palette.accent)
+                    RudyIcons.Star(filled = true, size = 16.dp, tint = palette.onSecondaryContainer)
                 }
 
                 Column {
                     Text(
                         text = item.title.ifEmpty { item.url },
-                        style = RudyTypography.titleSmall,
+                        style = RudyEmphasizedTypography.titleSmall,
                         color = palette.foreground,
-                        fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -332,34 +329,41 @@ private fun BookmarkRowCard(
                 }
             }
 
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(RudySpacing.xs)
-            ) {
-                // Open in new tab
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     modifier = Modifier
-                        .size(32.dp)
+                        .size(RudyDimensions.touchTarget)
                         .clip(CircleShape)
-                        .background(palette.background)
                         .clickable(onClick = onNewTab)
                         .semantics { contentDescription = "Open bookmark in new tab: ${item.title}" },
                     contentAlignment = Alignment.Center
                 ) {
-                    RudyIcons.Tabs(size = 14.dp, tint = palette.accent)
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .background(palette.surfaceContainerHighest, CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        RudyIcons.Tabs(size = 15.dp, tint = palette.accent)
+                    }
                 }
 
-                // Delete
                 Box(
                     modifier = Modifier
-                        .size(32.dp)
+                        .size(RudyDimensions.touchTarget)
                         .clip(CircleShape)
-                        .background(palette.background)
                         .clickable(onClick = onRemove)
                         .semantics { contentDescription = "Remove bookmark: ${item.title}" },
                     contentAlignment = Alignment.Center
                 ) {
-                    RudyIcons.Clear(size = 13.dp, tint = palette.muted)
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .background(palette.surfaceContainerHighest, CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        RudyIcons.Clear(size = 15.dp, tint = palette.foreground)
+                    }
                 }
             }
         }

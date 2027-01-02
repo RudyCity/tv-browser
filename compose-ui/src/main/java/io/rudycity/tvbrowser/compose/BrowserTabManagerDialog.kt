@@ -159,12 +159,12 @@ internal fun BrowserTabManagerDialog(
                     if (query.isNotEmpty()) {
                         Box(
                             modifier = Modifier
-                                .size(24.dp)
+                                .size(RudyDimensions.touchTarget)
                                 .clip(CircleShape)
                                 .clickable { query = "" },
                             contentAlignment = Alignment.Center
                         ) {
-                            RudyIcons.Clear(size = 12.dp, tint = palette.muted)
+                            RudyIcons.Clear(size = 14.dp, tint = palette.muted)
                         }
                     }
                 },
@@ -204,7 +204,8 @@ internal fun BrowserTabManagerDialog(
                         itemKey = tab,
                         actionLabel = stringResource(R.string.rui_gesture_close_tab),
                         message = stringResource(R.string.rui_gesture_close_tab_message),
-                        onConfirm = { if (originalIndex >= 0) handler.onClose(originalIndex) }
+                        onConfirm = { if (originalIndex >= 0) handler.onClose(originalIndex) },
+                        cornerShape = RudyCorners.tile
                     ) { requestClose ->
                     TabCard(
                         tab = tab,
@@ -241,35 +242,32 @@ private fun TabSegmentedControl(
     val palette = RudyTheme.palette
 
     Surface(
-        color = palette.surfaceElevated,
-        shape = RoundedCornerShape(14.dp),
-        border = BorderStroke(RudyDimensions.hairline, palette.outlineSubtle.copy(alpha = 0.7f)),
+        color = palette.surfaceContainerLow,
+        shape = RudyCorners.tile,
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(3.dp),
+                .padding(4.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            // Standard Tab Segment
             SegmentButton(
                 selected = selectedSegment == TabSegment.STANDARD,
                 label = "Tabs ($standardCount)",
                 icon = { tint -> RudyIcons.Tabs(tint = tint, size = 16.dp) },
-                activeColor = palette.accent,
-                activeBg = palette.toolbar,
+                activeColor = palette.onPrimaryContainer,
+                activeBg = palette.primaryContainer,
                 modifier = Modifier.weight(1f),
                 onClick = { onSelectSegment(TabSegment.STANDARD) }
             )
 
-            // Private Tab Segment
             SegmentButton(
                 selected = selectedSegment == TabSegment.PRIVATE,
                 label = "Private ($privateCount)",
                 icon = { tint -> RudyIcons.Lock(tint = tint, size = 15.dp) },
-                activeColor = Color(0xFFA855F7), // Elegant amethyst violet
-                activeBg = Color(0xFF261933),
+                activeColor = palette.onTertiaryContainer,
+                activeBg = palette.tertiaryContainer,
                 modifier = Modifier.weight(1f),
                 onClick = { onSelectSegment(TabSegment.PRIVATE) }
             )
@@ -290,17 +288,19 @@ private fun SegmentButton(
     val palette = RudyTheme.palette
     val contentColor by animateColorAsState(
         targetValue = if (selected) activeColor else palette.muted,
+        animationSpec = RudyMotion.fastEffects(),
         label = "segment_fg"
     )
     val bgColor by animateColorAsState(
         targetValue = if (selected) activeBg else Color.Transparent,
+        animationSpec = RudyMotion.fastEffects(),
         label = "segment_bg"
     )
 
     Box(
         modifier = modifier
-            .height(38.dp)
-            .clip(RoundedCornerShape(11.dp))
+            .height(RudyDimensions.touchTarget)
+            .clip(RudyCorners.control)
             .background(bgColor)
             .clickable(onClick = onClick)
             .padding(horizontal = 10.dp),
@@ -313,9 +313,10 @@ private fun SegmentButton(
             icon(contentColor)
             Text(
                 text = label,
-                style = RudyTypography.labelMedium,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                color = contentColor
+                style = if (selected) RudyEmphasizedTypography.labelMedium else RudyTypography.labelMedium,
+                color = contentColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
@@ -334,9 +335,8 @@ private fun QuickActionBar(
 
     if (segment == TabSegment.STANDARD) {
         Surface(
-            color = palette.surfaceElevated,
+            color = palette.primaryContainer,
             shape = RudyCorners.control,
-            border = BorderStroke(RudyDimensions.hairline, palette.accent.copy(alpha = 0.40f)),
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RudyCorners.control)
@@ -345,25 +345,24 @@ private fun QuickActionBar(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 12.dp, horizontal = RudySpacing.md),
+                    .height(RudyDimensions.touchTarget)
+                    .padding(horizontal = RudySpacing.md),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center
             ) {
-                RudyIcons.Plus(size = 18.dp, tint = palette.accent)
+                RudyIcons.Plus(size = 18.dp, tint = palette.onPrimaryContainer)
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = "New Tab",
-                    style = RudyTypography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                    color = palette.foreground
+                    style = RudyEmphasizedTypography.labelLarge,
+                    color = palette.onPrimaryContainer
                 )
             }
         }
     } else {
-        // Private mode action
         Surface(
-            color = Color(0xFF261933),
+            color = palette.tertiaryContainer,
             shape = RudyCorners.control,
-            border = BorderStroke(RudyDimensions.hairline, Color(0xFFA855F7).copy(alpha = 0.50f)),
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RudyCorners.control)
@@ -372,16 +371,17 @@ private fun QuickActionBar(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 12.dp, horizontal = RudySpacing.md),
+                    .height(RudyDimensions.touchTarget)
+                    .padding(horizontal = RudySpacing.md),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center
             ) {
-                RudyIcons.Lock(size = 16.dp, tint = Color(0xFFA855F7))
+                RudyIcons.Lock(size = 16.dp, tint = palette.onTertiaryContainer)
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = "New Private Tab",
-                    style = RudyTypography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                    color = Color(0xFFF3E8FF)
+                    style = RudyEmphasizedTypography.labelLarge,
+                    color = palette.onTertiaryContainer
                 )
             }
         }
@@ -400,24 +400,34 @@ private fun TabCard(
 ) {
     val palette = RudyTheme.palette
     val borderColor = if (tab.active) {
-        if (tab.privateMode) Color(0xFFA855F7) else palette.accent
+        if (tab.privateMode) palette.tertiary else palette.accent
     } else {
-        palette.outlineSubtle.copy(alpha = 0.6f)
+        Color.Transparent
     }
 
     val cardBg = if (tab.active) {
-        if (tab.privateMode) Color(0xFF261933) else palette.accent.copy(alpha = 0.12f)
+        if (tab.privateMode) palette.tertiaryContainer else palette.primaryContainer
     } else {
-        palette.surfaceElevated
+        palette.surfaceContainerLow
+    }
+    val cardFg = if (tab.active) {
+        if (tab.privateMode) palette.onTertiaryContainer else palette.onPrimaryContainer
+    } else {
+        palette.foreground
+    }
+    val cardMuted = if (tab.active) {
+        cardFg.copy(alpha = 0.78f)
+    } else {
+        palette.muted
     }
 
     Surface(
         color = cardBg,
-        shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(if (tab.active) 1.5.dp else RudyDimensions.hairline, borderColor),
+        shape = RudyCorners.tile,
+        border = if (tab.active) BorderStroke(1.5.dp, borderColor) else null,
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RudyCorners.tile)
             .clickable(onClick = onClick)
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
@@ -451,9 +461,8 @@ private fun TabCard(
 
                             Text(
                                 text = displayTitle,
-                                style = RudyTypography.titleSmall,
-                                color = palette.foreground,
-                                fontWeight = FontWeight.SemiBold,
+                                style = RudyEmphasizedTypography.titleSmall,
+                                color = cardFg,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f, fill = false)
@@ -464,17 +473,16 @@ private fun TabCard(
                                 Box(
                                     modifier = Modifier
                                         .background(
-                                            if (tab.privateMode) Color(0xFFA855F7).copy(alpha = 0.20f)
-                                            else palette.accent.copy(alpha = 0.20f),
+                                            if (tab.privateMode) palette.tertiary.copy(alpha = 0.18f)
+                                            else palette.accent.copy(alpha = 0.18f),
                                             RudyCorners.badge
                                         )
                                         .padding(horizontal = 6.dp, vertical = 2.dp)
                                 ) {
                                     Text(
                                         text = "Active",
-                                        style = RudyTypography.labelMedium,
-                                        color = if (tab.privateMode) Color(0xFFA855F7) else palette.accent,
-                                        fontWeight = FontWeight.Bold
+                                        style = RudyEmphasizedTypography.labelSmall,
+                                        color = if (tab.privateMode) palette.onTertiaryContainer else palette.onPrimaryContainer
                                     )
                                 }
                             }
@@ -483,14 +491,13 @@ private fun TabCard(
                             if (tab.crashed) {
                                 Box(
                                     modifier = Modifier
-                                        .background(palette.danger.copy(alpha = 0.20f), RudyCorners.badge)
+                                        .background(palette.dangerContainer, RudyCorners.badge)
                                         .padding(horizontal = 6.dp, vertical = 2.dp)
                                 ) {
                                     Text(
                                         text = "Crashed",
-                                        style = RudyTypography.labelMedium,
-                                        color = palette.danger,
-                                        fontWeight = FontWeight.Bold
+                                        style = RudyEmphasizedTypography.labelSmall,
+                                        color = palette.onDangerContainer
                                     )
                                 }
                             }
@@ -501,7 +508,7 @@ private fun TabCard(
                             Text(
                                 text = tab.host,
                                 style = RudyTypography.bodySmall,
-                                color = palette.muted,
+                                color = cardMuted,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -509,55 +516,61 @@ private fun TabCard(
                             Text(
                                 text = if (tab.privateMode) "Private session" else "Start Page",
                                 style = RudyTypography.bodySmall,
-                                color = palette.muted
+                                color = cardMuted
                             )
                         }
                     }
                 }
 
-                // Trailing Actions: [ Duplicate ] [ ✕ Close ]
+                // Trailing Actions: 48dp accessible hit targets wrapping compact tonal glyphs
                 Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // Duplicate button
                     Box(
                         modifier = Modifier
-                            .size(32.dp)
+                            .size(RudyDimensions.touchTarget)
                             .clip(CircleShape)
-                            .background(palette.toolbar)
-                            .border(RudyDimensions.hairline, palette.outlineSubtle.copy(alpha = 0.5f), CircleShape)
                             .clickable(onClick = onDuplicate)
                             .semantics { contentDescription = "Duplicate tab: ${tab.title}" },
                         contentAlignment = Alignment.Center
                     ) {
-                        RudyIcons.Copy(size = 13.dp, tint = palette.muted)
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .background(palette.surfaceContainerHighest, CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            RudyIcons.Copy(size = 15.dp, tint = palette.foreground)
+                        }
                     }
 
-                    // Close button (X)
                     Box(
                         modifier = Modifier
-                            .size(32.dp)
+                            .size(RudyDimensions.touchTarget)
                             .clip(CircleShape)
-                            .background(palette.toolbar)
-                            .border(RudyDimensions.hairline, palette.outlineSubtle.copy(alpha = 0.5f), CircleShape)
                             .clickable(onClick = onClose)
                             .semantics { contentDescription = "Close tab: ${tab.title}" },
                         contentAlignment = Alignment.Center
                     ) {
-                        RudyIcons.Clear(size = 13.dp, tint = palette.muted)
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .background(palette.surfaceContainerHighest, CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            RudyIcons.Clear(size = 15.dp, tint = palette.foreground)
+                        }
                     }
                 }
             }
 
-            // Clean hairline progress bar (ONLY rendered when actively loading between 1% and 99%)
             if (tab.loading && tab.progress in 1..99) {
                 LinearProgressIndicator(
                     progress = { tab.progress / 100f },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(2.dp),
-                    color = if (tab.privateMode) Color(0xFFA855F7) else palette.accent,
+                    color = if (tab.privateMode) palette.tertiary else palette.accent,
                     trackColor = Color.Transparent
                 )
             }
@@ -578,15 +591,11 @@ private fun TabIdentitySquircle(tab: BrowserChrome.TabItem) {
             Box(
                 modifier = Modifier
                     .size(42.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(
-                        Brush.linearGradient(
-                            listOf(Color(0xFF7C3AED), Color(0xFF4F46E5))
-                        )
-                    ),
+                    .clip(RudyCorners.control)
+                    .background(RudyTheme.palette.tertiary),
                 contentAlignment = Alignment.Center
             ) {
-                RudyIcons.Lock(size = 18.dp, tint = Color.White)
+                RudyIcons.Lock(size = 18.dp, tint = RudyTheme.palette.onTertiary)
             }
         }
         host.contains("youtube") || title.contains("youtube") -> {
@@ -737,18 +746,16 @@ private fun EmptyTabPoolState(
                 Box(
                     modifier = Modifier
                         .size(48.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(Color(0xFF261933))
-                        .border(RudyDimensions.hairline, Color(0xFFA855F7).copy(alpha = 0.4f), RoundedCornerShape(14.dp)),
+                        .clip(RudyCorners.tile)
+                        .background(palette.tertiaryContainer),
                     contentAlignment = Alignment.Center
                 ) {
-                    RudyIcons.Lock(tint = Color(0xFFA855F7), size = 22.dp)
+                    RudyIcons.Lock(tint = palette.onTertiaryContainer, size = 22.dp)
                 }
 
                 Text(
                     text = if (isSearching) "No private tabs match filter" else "Private Browsing",
-                    style = RudyTypography.titleMedium,
-                    fontWeight = FontWeight.Bold,
+                    style = RudyEmphasizedTypography.titleMedium,
                     color = palette.foreground
                 )
 
@@ -762,19 +769,17 @@ private fun EmptyTabPoolState(
                 if (!isSearching) {
                     Spacer(modifier = Modifier.height(4.dp))
                     Surface(
-                        color = Color(0xFF261933),
+                        color = palette.tertiaryContainer,
                         shape = RudyCorners.control,
-                        border = BorderStroke(RudyDimensions.hairline, Color(0xFFA855F7).copy(alpha = 0.5f)),
                         modifier = Modifier
                             .clip(RudyCorners.control)
                             .clickable(onClick = onNewTab)
                     ) {
                         Text(
-                            text = "＋ Start Private Session",
-                            style = RudyTypography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFFF3E8FF),
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+                            text = "+ Start Private Session",
+                            style = RudyEmphasizedTypography.labelMedium,
+                            color = palette.onTertiaryContainer,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
                         )
                     }
                 }
@@ -806,19 +811,17 @@ private fun EmptyTabPoolState(
                 if (!isSearching) {
                     Spacer(modifier = Modifier.height(4.dp))
                     Surface(
-                        color = palette.surfaceElevated,
+                        color = palette.primaryContainer,
                         shape = RudyCorners.control,
-                        border = BorderStroke(RudyDimensions.hairline, palette.accent.copy(alpha = 0.4f)),
                         modifier = Modifier
                             .clip(RudyCorners.control)
                             .clickable(onClick = onNewTab)
                     ) {
                         Text(
-                            text = "＋ Open New Tab",
-                            style = RudyTypography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = palette.foreground,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+                            text = "+ Open New Tab",
+                            style = RudyEmphasizedTypography.labelMedium,
+                            color = palette.onPrimaryContainer,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
                         )
                     }
                 }
